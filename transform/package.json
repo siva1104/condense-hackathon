@@ -3,9 +3,13 @@
     "version": "1.0.0",
     "main": "index.js",
     "scripts": {
-        "start": "node index.js"
+        "start": "node index.js",
+        "test": "jest"
     },
     "dependencies": {
         "kafkajs": "^2.2.4"
+    },
+    "devDependencies": {
+        "jest": "^29.7.0"
     }
 }

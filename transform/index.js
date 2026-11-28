@@ -19,6 +19,11 @@ const THERMAL_PERSIST_MS = 15000;
 const ALERT_COOLDOWN_MS = 30000;
 const DIAG_SAMPLE_LIMIT = 3;
 
+// Safety margin required on top of the remaining route before we consider the
+// vehicle "comfortable". The alert below fires when true_range_km is under
+// remaining_route_km * RANGE_MARGIN_FACTOR (i.e. less than a 15% buffer).
+const RANGE_MARGIN_FACTOR = 1.15;
+
 // Per-vehicle stateful memory
 const vehicleState = new Map();
 
@@ -43,6 +48,9 @@ function validateRaw(raw) {
     if (!isFiniteNumber(raw.soc_pct)) missing.push("soc_pct");
     if (!isFiniteNumber(raw.battery_capacity_kwh)) missing.push("battery_capacity_kwh");
     if (!isFiniteNumber(raw.base_wh_per_km)) missing.push("base_wh_per_km");
+    // Required for the range-margin/deficit calculation; without it the derived
+    // fields would be NaN, so reject the event instead of emitting bad numbers.
+    if (!isFiniteNumber(raw.remaining_route_km)) missing.push("remaining_route_km");
     return missing;
 }
 
@@ -147,6 +155,15 @@ function processTelemetry(ev) {
 
     const share = (f) => (totalPenalty > 0 ? Number(((f / totalPenalty) * totalRangeLossKm).toFixed(2)) : 0);
     const rangeDeficitKm = Number(Math.max(0, ev.remaining_route_km - trueRangeKm).toFixed(2));
+    // Signed margin: how much range is left AFTER the remaining route.
+    // Negative => the vehicle cannot finish the trip (a real deficit exists).
+    // Positive => the vehicle can finish, but with less than the safety buffer.
+    const rangeMarginKm = Number((trueRangeKm - ev.remaining_route_km).toFixed(2));
+    // Buffer-based shortfall: how far below the 15% safety margin the vehicle is.
+    // Zero whenever the vehicle has at least the required margin.
+    const rangeMarginShortfallKm = Number(
+        Math.max(0, ev.remaining_route_km * RANGE_MARGIN_FACTOR - trueRangeKm).toFixed(2)
+    );
     const cellDeltaMv = Math.round(((ev.max_cell_v || 0) - (ev.min_cell_v || 0)) * 1000);
 
     // Risk score 0-100
@@ -232,15 +249,23 @@ function processTelemetry(ev) {
             });
         }
 
-        if (trueRangeKm < ev.remaining_route_km * 1.15 && canEmitAlert(state, "RANGE_DEFICIT_CRITICAL", nowMs)) {
+        if (trueRangeKm < ev.remaining_route_km * RANGE_MARGIN_FACTOR && canEmitAlert(state, "RANGE_MARGIN_LOW", nowMs)) {
+            const isActualDeficit = rangeDeficitKm > 0;
             alerts.push({
-                alert_type: "RANGE_DEFICIT_CRITICAL",
-                severity: "CRITICAL",
+                alert_type: "RANGE_MARGIN_LOW",
+                severity: isActualDeficit ? "CRITICAL" : "HIGH",
                 vehicle_id: ev.vehicle_id,
                 true_range_km: Number(trueRangeKm.toFixed(2)),
                 oem_range_km: Number(oemRangeKm.toFixed(2)),
                 remaining_route_km: ev.remaining_route_km,
+                // Signed margin: negative means a real deficit, positive means
+                // the vehicle can finish but is below the safety buffer.
+                range_margin_km: rangeMarginKm,
+                // Clamped true deficit (0 when the vehicle can still finish).
                 range_deficit_km: rangeDeficitKm,
+                // How far below the required 15% margin the vehicle is (>0 here).
+                range_margin_shortfall_km: rangeMarginShortfallKm,
+                required_range_km: Number((ev.remaining_route_km * RANGE_MARGIN_FACTOR).toFixed(2)),
                 recommended_hub: recommendedHub,
                 recommended_action: `Divert to ${hubName(recommendedHub)}${recommendedHub ? ` (${recommendedHub.distance_km} km away)` : ""}`,
                 timestamp: ev.timestamp,
@@ -260,6 +285,8 @@ function processTelemetry(ev) {
         range_loss_terrain_km: share(terrainFactor),
         range_loss_thermal_km: share(thermalFactor),
         range_deficit_km: rangeDeficitKm,
+        range_margin_km: rangeMarginKm,
+        range_margin_shortfall_km: rangeMarginShortfallKm,
         cell_delta_mv: cellDeltaMv,
         risk_score: riskScore,
         current_hub_id: state.currentHubId,
@@ -379,7 +406,21 @@ async function start() {
     process.on("SIGTERM", shutdown);
 }
 
-start().catch((err) => {
-    console.error("[TRANSFORM STARTUP FAILED]", err.message);
-    process.exit(1);
-});
+if (require.main === module) {
+    start().catch((err) => {
+        console.error("[TRANSFORM STARTUP FAILED]", err.message);
+        process.exit(1);
+    });
+}
+
+// Export pure logic + constants for unit testing. The runtime entrypoint above
+// still executes on require, so tests import these symbols without re-triggering
+// the Kafka loop (guarded by `require.main`).
+module.exports = {
+    processTelemetry,
+    validateRaw,
+    recommendHub,
+    haversineKm,
+    vehicleState,
+    RANGE_MARGIN_FACTOR,
+};
