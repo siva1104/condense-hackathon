@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Environment & Secrets (NEVER commit these)
+.env
+.env.*
+!.env.example
+
+# Kafka TLS / mTLS Certificates
+certs/
+*.pem
+*.key
+*.crt
+*.p12
+*.jks
+
+# Build outputs & logs
+dist/
+build/
+.vite/
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
