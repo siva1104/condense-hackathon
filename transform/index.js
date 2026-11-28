@@ -17,9 +17,34 @@ const HUB_RADIUS_KM = 0.5;
 const LATE_ARRIVAL_MS = 30000;
 const THERMAL_PERSIST_MS = 15000;
 const ALERT_COOLDOWN_MS = 30000;
+const DIAG_SAMPLE_LIMIT = 3;
 
 // Per-vehicle stateful memory
 const vehicleState = new Map();
+
+// Diagnostic counter: proves whether enrichment actually runs on real payloads.
+let diagLogged = 0;
+
+function isFiniteNumber(v) {
+    return typeof v === "number" && Number.isFinite(v);
+}
+
+/**
+ * Validates a decoded raw telemetry event before enrichment.
+ * Returns an array of missing/invalid field names (empty array === valid).
+ */
+function validateRaw(raw) {
+    if (!raw || typeof raw !== "object") return ["payload is not an object"];
+    const missing = [];
+    if (!raw.vehicle_id) missing.push("vehicle_id");
+    if (!isFiniteNumber(raw.lat)) missing.push("lat");
+    if (!isFiniteNumber(raw.lng)) missing.push("lng");
+    if (!raw.timestamp) missing.push("timestamp");
+    if (!isFiniteNumber(raw.soc_pct)) missing.push("soc_pct");
+    if (!isFiniteNumber(raw.battery_capacity_kwh)) missing.push("battery_capacity_kwh");
+    if (!isFiniteNumber(raw.base_wh_per_km)) missing.push("base_wh_per_km");
+    return missing;
+}
 
 function haversineKm(lat1, lng1, lat2, lng2) {
     const R = 6371;
@@ -33,6 +58,10 @@ function haversineKm(lat1, lng1, lat2, lng2) {
 }
 
 function recommendHub(ev) {
+    // Guard: without valid coordinates no hub can be scored. Return null and let
+    // callers degrade gracefully instead of throwing on `null.hub_name`.
+    if (!isFiniteNumber(ev.lat) || !isFiniteNumber(ev.lng)) return null;
+
     let best = null;
     let bestScore = Infinity;
 
@@ -64,6 +93,10 @@ function recommendHub(ev) {
         }
     }
     return best;
+}
+
+function hubName(hub) {
+    return hub && hub.hub_name ? hub.hub_name : "an available hub";
 }
 
 function getState(vehicleId) {
@@ -179,7 +212,7 @@ function processTelemetry(ev) {
                     pack_temp_c: ev.pack_temp_c,
                     persisted_sec: persistSec,
                     charging_state: ev.charging_state,
-                    recommended_action: `Throttle charging immediately; reroute to ${recommendedHub.hub_name}`,
+                    recommended_action: `Throttle charging immediately; reroute to ${hubName(recommendedHub)}`,
                     timestamp: ev.timestamp,
                 });
             }
@@ -209,7 +242,7 @@ function processTelemetry(ev) {
                 remaining_route_km: ev.remaining_route_km,
                 range_deficit_km: rangeDeficitKm,
                 recommended_hub: recommendedHub,
-                recommended_action: `Divert to ${recommendedHub.hub_name} (${recommendedHub.distance_km} km away)`,
+                recommended_action: `Divert to ${hubName(recommendedHub)}${recommendedHub ? ` (${recommendedHub.distance_km} km away)` : ""}`,
                 timestamp: ev.timestamp,
             });
         }
@@ -272,13 +305,40 @@ async function start() {
         eachMessage: async ({ message }) => {
             if (!message.value) return;
             try {
-                const raw = JSON.parse(message.value.toString());
+                const rawStr = message.value.toString();
+                const raw = JSON.parse(rawStr);
+
+                // Defensive validation: log exactly which fields are missing
+                // rather than throwing an opaque error downstream.
+                const missing = validateRaw(raw);
+                if (missing.length > 0) {
+                    console.error(
+                        `[TRANSFORM] Skipping malformed event (missing/invalid: ${missing.join(", ")})`
+                    );
+                    return;
+                }
+
                 const { enriched, geofenceEvent, alerts } = processTelemetry(raw);
+
+                const enrichedStr = JSON.stringify(enriched);
+
+                // DIAGNOSTIC: prove enrichment runs and that output != input.
+                // Logs the first few payloads with byte sizes and enrichment fields.
+                if (diagLogged < DIAG_SAMPLE_LIMIT) {
+                    diagLogged++;
+                    console.log(
+                        `[TRANSFORM][DIAG] #${diagLogged} vehicle=${enriched.vehicle_id} ` +
+                        `raw_bytes=${Buffer.byteLength(rawStr)} enriched_bytes=${Buffer.byteLength(enrichedStr)} ` +
+                        `added_fields=${Object.keys(enriched).length - Object.keys(raw).length} ` +
+                        `true_range_km=${enriched.true_range_km} risk_score=${enriched.risk_score} ` +
+                        `recommended_hub=${enriched.recommended_hub ? enriched.recommended_hub.hub_id : "none"}`
+                    );
+                }
 
                 const sends = [
                     producer.send({
                         topic: OUTPUT_RANGE_TOPIC,
-                        messages: [{ key: enriched.vehicle_id, value: JSON.stringify(enriched) }],
+                        messages: [{ key: enriched.vehicle_id, value: enrichedStr }],
                     }),
                 ];
 

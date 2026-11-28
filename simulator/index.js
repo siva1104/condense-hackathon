@@ -1,6 +1,9 @@
 const { Kafka, Partitioners } = require("kafkajs");
 
 const TICK_MS = Number(process.env.TICK_MS || 1000);
+const NOMINAL_PACK_VOLTAGE_V = 400;
+const CHARGING_EFFICIENCY = 0.95;
+const DISCHARGING_EFFICIENCY = 0.95;
 const KAFKA_TOPIC = process.env.KAFKA_TOPIC || "the-outlier_raw-ev-telemetry";
 
 const CHARGING_HUBS = [
@@ -55,7 +58,6 @@ function buildEvent(ev, nowIso) {
   ev.lng += Math.sin(ev.heading_rad) * 0.00025;
   ev.remaining_route_km = Math.max(2, ev.remaining_route_km - speed / 3600);
   ev.odometer_km += speed / 3600;
-  ev.soc_pct = Math.max(6, ev.soc_pct - 0.04);
   ev.pack_temp_c = 34 + Math.random() * 3;
 
   const cycle = tick % 90;
@@ -114,6 +116,42 @@ function buildEvent(ev, nowIso) {
     ev.soc_pct = 55 + Math.random() * 35;
     ev.remaining_route_km = 30 + Math.random() * 35;
   }
+
+  // ---------------------------------------------------------------------------
+  // SOC update — runs AFTER all five test scenarios have set currentA and
+  // chargingState, so the real scenario values drive the SOC change.
+  //
+  //   Energy (kWh)  = (Current (A) x Voltage (V) x Time (hours)) / 1000
+  //   SOC change(%) = (Energy (kWh) / Battery Capacity (kWh)) x 100
+  //
+  // Direction precedence:
+  //   1. If current_a is non-zero, its SIGN decides (positive -> charging,
+  //      negative -> discharging).
+  //   2. If current_a is exactly zero, fall back to charging_state
+  //      (CHARGING / FAST_CHARGING -> charging, otherwise discharging).
+  // Efficiency is applied to the energy that actually reaches / leaves the pack.
+  // ---------------------------------------------------------------------------
+  const elapsedHours = (TICK_MS / 1000) / 3600;
+
+  // Nominal pack voltage is used directly — 400 V is the pack's nominal value,
+  // so it is not scaled by SOC.
+  const voltage = NOMINAL_PACK_VOLTAGE_V;
+
+  let isCharging;
+  if (currentA !== 0) {
+    isCharging = currentA > 0;
+  } else {
+    isCharging = chargingState === "CHARGING" || chargingState === "FAST_CHARGING";
+  }
+
+  const energyKwh = (Math.abs(currentA) * voltage * elapsedHours) / 1000;
+  const efficiency = isCharging ? CHARGING_EFFICIENCY : DISCHARGING_EFFICIENCY;
+  const socDeltaPct = (energyKwh / ev.battery_capacity_kwh) * 100 * efficiency;
+
+  ev.soc_pct = Math.min(
+    100,
+    Math.max(0, ev.soc_pct + (isCharging ? socDeltaPct : -socDeltaPct))
+  );
 
   return {
     event_id: `${ev.vehicle_id}-${Date.now()}`,
@@ -189,7 +227,7 @@ async function start() {
   }, TICK_MS);
 
   const shutdown = async () => {
-    await producer.disconnect().catch(() => {});
+    await producer.disconnect().catch(() => { });
     process.exit(0);
   };
   process.on("SIGINT", shutdown);
