@@ -1,8 +1,12 @@
-# VoltIQ — Real-Time EV Range & Fleet Intelligence
+from pathlib import Path
+
+readme = r'''# VoltIQ — Real-Time EV Range & Fleet Intelligence
 
 **Know Your Range. Command Your Fleet.**
 
-VoltIQ is a real-time EV range intelligence and fleet orchestration platform designed for commercial electric vehicle fleets. It combines streaming telemetry, physics-adjusted range prediction, charging hub intelligence, geofence monitoring, and proactive battery safety alerts.
+VoltIQ is a real-time electric vehicle range intelligence and fleet orchestration platform designed for commercial EV fleets.
+
+It combines live streaming telemetry, physics-adjusted range prediction, charging hub intelligence, geofence monitoring, battery safety alerts, and AI-assisted dispatch recommendations.
 
 **Built by Team The Outlier | Powered by Condense**
 
@@ -10,61 +14,71 @@ VoltIQ is a real-time EV range intelligence and fleet orchestration platform des
 
 ## Overview
 
-Commercial EV fleet operators often rely on nominal OEM range estimates based primarily on battery State of Charge (SoC). These estimates may not accurately reflect real-world driving conditions.
+Commercial EV fleet operators often rely on nominal OEM battery range estimates based primarily on battery State of Charge (SoC). However, these estimates do not always reflect real-world driving conditions.
 
 Cargo payload, ambient temperature, battery temperature, road gradient, road surface, and weather can significantly affect energy consumption and achievable driving range.
 
-VoltIQ addresses this problem by processing continuous EV telemetry through a real-time streaming pipeline powered by Condense and Kafka.
+VoltIQ addresses this problem through a real-time streaming architecture powered by Condense and Apache Kafka.
 
-The platform calculates a physics-adjusted **True Range**, explains range losses across multiple factors, monitors charging hubs, detects geofence transitions, and generates operational alerts to help fleet operators make better dispatch and charging decisions.
+The platform continuously processes vehicle telemetry, calculates physics-adjusted **True Range**, identifies range losses across multiple factors, monitors charging hubs, detects geofence transitions, and generates operational alerts.
+
+The goal is to help fleet operators make safer, more reliable, and data-driven vehicle dispatch and charging decisions.
+
+---
 
 ## Key Features
 
 ### 1. Physics-Based True-Range Intelligence
 
-- Calculates estimated OEM range and physics-adjusted True Range.
-- Evaluates energy consumption in Wh/km.
-- Accounts for cargo payload and vehicle capacity.
-- Considers weather, ambient temperature, road gradient, and road surface.
-- Estimates battery thermal derating.
-- Provides an explainable range-loss breakdown.
+VoltIQ calculates a more realistic driving range by considering real-world energy consumption factors rather than relying exclusively on OEM estimates.
 
-The platform exposes the following metrics:
+The intelligence engine evaluates:
+
+- Vehicle battery State of Charge (SoC).
+- Cargo payload and maximum vehicle capacity.
+- Ambient and battery pack temperature.
+- Weather conditions.
+- Road gradient and surface conditions.
+- Battery thermal derating.
+
+It provides an explainable breakdown of estimated range loss.
 
 | Metric | Description |
 |---|---|
-| `oem_range_km` | Baseline range estimate |
-| `true_range_km` | Physics-adjusted estimated range |
+| `oem_range_km` | Baseline OEM range estimate |
+| `true_range_km` | Physics-adjusted estimated driving range |
 | `adjusted_wh_per_km` | Adjusted energy consumption |
 | `range_loss_load_km` | Range loss attributed to payload |
 | `range_loss_weather_km` | Range loss attributed to weather |
-| `range_loss_terrain_km` | Range loss attributed to road conditions |
+| `range_loss_terrain_km` | Range loss attributed to terrain |
 | `range_loss_thermal_km` | Range loss attributed to battery temperature |
 | `range_loss_total_km` | Combined estimated range loss |
 | `range_margin_km` | Difference between True Range and remaining route distance |
-| `risk_score` | Calculated operational risk indicator |
+| `risk_score` | Operational risk indicator |
 
-### 2. Range-Margin Alerts
+### 2. Range-Margin Intelligence
 
-VoltIQ evaluates whether a vehicle has enough estimated range to complete its remaining route.
+VoltIQ evaluates whether a vehicle has sufficient estimated range to complete its remaining journey.
 
-It uses a configurable safety margin to identify vehicles that may need charging or rerouting.
+A configurable safety margin helps identify vehicles that may require charging or rerouting before they become stranded.
 
-- **HIGH:** Vehicle can theoretically complete its route but has insufficient safety margin.
-- **CRITICAL:** Estimated True Range is below the remaining route distance.
+The system distinguishes between:
 
-The platform also calculates:
+- **HIGH:** The estimated range can cover the remaining route, but the safety margin is insufficient.
+- **CRITICAL:** The estimated True Range is below the remaining route distance.
+
+Additional range metrics include:
 
 - `required_range_km`
 - `range_margin_km`
 - `range_margin_shortfall_km`
 - `range_deficit_km`
 
-These metrics help distinguish a low safety margin from an actual estimated range deficit.
+This distinction helps operators understand the difference between a low safety margin and an actual estimated range deficit.
 
 ### 3. Battery Safety & Thermal Alerts
 
-The system monitors battery pack temperature and charging conditions to identify potential thermal risks.
+The platform monitors battery pack temperature and charging conditions to identify potential battery safety risks.
 
 Supported alert categories include:
 
@@ -72,9 +86,9 @@ Supported alert categories include:
 - `CELL_IMBALANCE`
 - `RANGE_MARGIN_LOW`
 
-Alerts include severity, vehicle information, telemetry context, timestamps, and recommended operational actions.
+Thermal monitoring considers sustained high battery temperatures, particularly during fast charging.
 
-Thermal monitoring considers sustained high temperatures during fast charging rather than relying only on a single temperature reading.
+Alerts include severity, vehicle information, telemetry context, timestamps, and recommended operational actions.
 
 ### 4. Charging Hub Intelligence & Geofencing
 
@@ -92,22 +106,23 @@ The platform supports:
 - Charging hub location monitoring.
 - Nearest-hub recommendations.
 - Charging capacity and coverage information.
-- Vehicle hub-entry and hub-exit events.
-- Battery SoC and temperature snapshots during geofence transitions.
+- Vehicle hub-entry and hub-exit detection.
+- SoC and battery temperature snapshots during geofence transitions.
+- Charging station telemetry monitoring.
 
 Geofence events include `HUB_ENTER` and `HUB_EXIT`.
 
 ### 5. EV Fleet Control Tower
 
-The React dashboard provides an operational interface for monitoring the fleet.
+The VoltIQ dashboard provides an interactive interface for monitoring and managing fleet operations.
 
-Key dashboard capabilities include:
+Key capabilities include:
 
 - Live Bengaluru fleet map.
 - Distinct vehicle and charging hub markers.
 - Vehicle-level telemetry inspection.
 - OEM Range versus True Range comparison.
-- Range-loss attribution.
+- Multi-factor range-loss breakdown.
 - Charging hub monitoring.
 - Geofence event feed.
 - Prioritized safety and dispatch alerts.
@@ -116,7 +131,7 @@ Key dashboard capabilities include:
 
 ### 6. Gemini AI Dispatch Assistance
 
-The output API integrates Gemini AI to provide dispatch-related recommendations using available fleet and telemetry information.
+The output API integrates Gemini AI to generate dispatch-related recommendations using available fleet and telemetry information.
 
 A rules-based fallback is also available when the Gemini API key is not configured.
 
@@ -124,7 +139,13 @@ A rules-based fallback is also available when the Gemini API key is not configur
 
 ## System Architecture
 
-VoltIQ uses a streaming architecture in which input services publish telemetry to Kafka topics, a custom Node.js transformation engine processes the data, and an output API makes the enriched information available to the dashboard.
+VoltIQ follows a real-time streaming architecture.
+
+Input services publish EV and charging station telemetry to Kafka. A custom Node.js transformation engine processes the incoming events and publishes enriched intelligence, geofence events, and dispatch alerts.
+
+The output API consumes the processed streams and makes the latest information available to the frontend through REST endpoints and Server-Sent Events (SSE).
+
+### Architecture Diagram
 
 ```mermaid
 flowchart TD
@@ -141,7 +162,8 @@ flowchart TD
     T3 --> D
     T4 --> D
 
-    D --> E["React + Vite Dashboard"]
+    D -->|HTTPS / JSON / SSE| E["VoltIQ Dashboard"]
+
     E --> F["Fleet Operators"]
 ```
 
@@ -151,9 +173,9 @@ flowchart TD
 |---|---|---|
 | EV Telemetry Input | Produces vehicle telemetry | Node.js, KafkaJS |
 | Charging Station Input | Produces charging hub telemetry | Node.js, KafkaJS |
-| Streaming Platform | Transports streaming events | Condense, Apache Kafka |
+| Streaming Infrastructure | Transports real-time events | Condense, Apache Kafka |
 | Transform Engine | Calculates range intelligence and detects events | Node.js, KafkaJS |
-| Output API | Consumes processed streams and exposes REST/SSE endpoints | Express, KafkaJS |
+| Output API | Consumes processed streams and exposes REST/SSE endpoints | Express.js, KafkaJS |
 | AI Assistance | Generates dispatch recommendations | Gemini AI |
 | Frontend | Displays fleet intelligence and monitoring tools | React, Vite, TypeScript, Leaflet |
 | Deployment | Hosts streaming services and dashboard | Condense, Vercel |
@@ -162,18 +184,18 @@ flowchart TD
 
 ## Condense Streaming Pipeline
 
-Condense is the streaming infrastructure used to connect the input producers, transformation engine, and downstream consumers.
+Condense is the streaming infrastructure connecting the input producers, transformation engine, and downstream consumers.
 
-### Data Flow
+### Data Processing Flow
 
 1. The EV telemetry producer generates vehicle events.
 2. The charging station producer generates hub-related events.
-3. Both input streams publish to the raw telemetry Kafka topic.
-4. The transformation engine consumes the raw stream.
-5. The engine calculates True Range, range-loss metrics, risk indicators, and hub recommendations.
+3. Both input producers publish their events to the raw telemetry Kafka topic.
+4. The transformation engine consumes incoming telemetry.
+5. The engine calculates True Range, range-loss metrics, risk indicators, and charging hub recommendations.
 6. It publishes enriched telemetry, geofence events, and dispatch alerts to separate Kafka topics.
 7. The output API consumes these topics and maintains the latest fleet state.
-8. The dashboard receives updates through REST endpoints and Server-Sent Events (SSE).
+8. The frontend receives updated information through REST endpoints and SSE.
 
 ### Kafka Topics
 
@@ -182,77 +204,70 @@ Condense is the streaming infrastructure used to connect the input producers, tr
 | `the-outlier_raw-ev-telemetry` | Input producers | Transform engine | Raw vehicle and hub telemetry |
 | `the-outlier_range-intelligence` | Transform engine | Output API | Enriched vehicle intelligence |
 | `the-outlier_hub-geofence-events` | Transform engine | Output API | Hub entry and exit events |
-| `the-outlier_dispatch-alerts` | Transform engine | Output API | Operational alerts |
+| `the-outlier_dispatch-alerts` | Transform engine | Output API | Operational safety and dispatch alerts |
 
 ---
 
-## Project Structure
+## Repository Structure
 
 ```text
 condense-hackathon/
 │
-├── input/
-│   ├── ev-telemetry/
-│   │   ├── index.js
-│   │   ├── package.json
-│   │   └── Dockerfile
+├── frontend/                       # VoltIQ React + Vite + TypeScript + Tailwind + Leaflet UI
+│
+├── pipeline/
 │   │
-│   └── charging-station/
-│       ├── index.js
-│       ├── package.json
-│       └── Dockerfile
+│   ├── input/
+│   │   ├── ev-telemetry/            # 20-EV fleet telemetry Kafka producer
+│   │   └── charging-station/        # 4-hub charging bay and load Kafka producer
+│   │
+│   ├── transform/                   # True-range physics, hub matching and alert processing
+│   │
+│   └── output-api/                  # Express REST API, stateful Kafka consumer and Gemini AI
 │
-├── transform/
-│   ├── index.js
-│   ├── index.test.js
-│   ├── package.json
-│   ├── package-lock.json
-│   └── Dockerfile
-│
-├── output-api/
-│   ├── index.js
-│   ├── package.json
-│   └── Dockerfile
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   ├── lib/
-│   │   ├── App.tsx
-│   │   └── styles.css
-│   ├── public/
-│   ├── package.json
-│   └── vite.config.ts
-│
+├── .gitignore
 ├── LICENSE
 └── README.md
 ```
+
+### Directory Overview
+
+| Directory | Description |
+|---|---|
+| `frontend/` | Interactive VoltIQ fleet dashboard and visualization interface |
+| `pipeline/input/ev-telemetry/` | Generates and publishes EV telemetry to Kafka |
+| `pipeline/input/charging-station/` | Generates charging hub and station telemetry |
+| `pipeline/transform/` | Processes streaming data and calculates True Range, range margins, geofence events, and safety alerts |
+| `pipeline/output-api/` | Consumes processed Kafka topics and exposes REST/SSE endpoints with Gemini AI dispatch assistance |
 
 ---
 
 ## Technology Stack
 
-**Streaming & Backend**
+### Streaming & Backend
+
 - Condense
 - Apache Kafka
 - Node.js
 - KafkaJS
 - Express.js
 
-**Frontend**
+### Frontend
+
 - React
 - Vite
 - TypeScript
 - Tailwind CSS
 - Leaflet
 
-**AI**
+### Artificial Intelligence
+
 - Google Gemini API
 
-**Deployment**
-- Condense for streaming services
-- Vercel for the frontend
+### Deployment
+
+- Condense for streaming services and pipeline processing.
+- Vercel for the frontend dashboard.
 
 ---
 
@@ -260,9 +275,11 @@ condense-hackathon/
 
 Each backend service uses environment variables for its Kafka connection and application configuration.
 
-Never commit actual credentials or API keys to GitHub.
+**Never commit actual credentials, passwords, or API keys to GitHub.**
 
 ### Shared Kafka Configuration
+
+Configure the following variables for the backend services:
 
 ```env
 KAFKA_BROKERS=<your-condense-broker:9093>
@@ -274,20 +291,26 @@ KAFKA_SSL=false
 
 Use the actual security settings provided by your Condense broker.
 
-### EV Telemetry Producer
+### 1. EV Telemetry Producer
+
+Location: `pipeline/input/ev-telemetry/`
 
 ```env
 KAFKA_TOPIC=the-outlier_raw-ev-telemetry
 TICK_MS=1000
 ```
 
-### Charging Station Producer
+### 2. Charging Station Producer
+
+Location: `pipeline/input/charging-station/`
 
 ```env
 OUTPUT_TOPIC=the-outlier_raw-ev-telemetry
 ```
 
-### Transform Engine
+### 3. Transform Engine
+
+Location: `pipeline/transform/`
 
 ```env
 INPUT_TOPIC=the-outlier_raw-ev-telemetry
@@ -302,7 +325,9 @@ EMIT_ALERTS=true
 
 The transform engine also requires the shared Kafka configuration.
 
-### Output API
+### 4. Output API
+
+Location: `pipeline/output-api/`
 
 ```env
 RANGE_TOPIC=the-outlier_range-intelligence
@@ -314,15 +339,19 @@ GEMINI_API_KEY=<your-gemini-api-key>
 
 The output API also requires the shared Kafka configuration.
 
-### Frontend
+### 5. Frontend
 
-Create a `.env` file inside `frontend/`:
+Location: `frontend/`
+
+Create a `.env` file inside the frontend directory:
 
 ```env
 VITE_API_URL=https://<your-output-api-url>
 ```
 
-Use the environment variable name expected by the frontend source code. Never expose Kafka credentials or Gemini API secrets through Vite environment variables.
+Use the environment variable name expected by the frontend source code.
+
+Never expose Kafka credentials or Gemini API secrets through Vite environment variables.
 
 ---
 
@@ -330,10 +359,11 @@ Use the environment variable name expected by the frontend source code. Never ex
 
 ### Prerequisites
 
-- Node.js 20 or later
-- npm
-- Access to a configured Condense Kafka broker
-- Configured environment variables
+- Node.js 20 or later.
+- npm.
+- Access to a configured Condense Kafka broker.
+- Configured environment variables.
+- Git.
 
 ### 1. Clone the Repository
 
@@ -342,24 +372,32 @@ git clone https://github.com/siva1104/condense-hackathon.git
 cd condense-hackathon
 ```
 
-### 2. Install Dependencies
+### 2. Install Backend Dependencies
 
-Install dependencies separately for each Node.js service:
+Install dependencies separately for each service.
+
+**EV Telemetry Producer**
 
 ```bash
-cd input/ev-telemetry
+cd pipeline/input/ev-telemetry
 npm install
 ```
+
+**Charging Station Producer**
 
 ```bash
 cd ../charging-station
 npm install
 ```
 
+**Transform Engine**
+
 ```bash
 cd ../../transform
 npm install
 ```
+
+**Output API**
 
 ```bash
 cd ../output-api
@@ -368,15 +406,19 @@ npm install
 
 ### 3. Configure Environment Variables
 
-Create the required `.env` files for the services and provide your Condense Kafka connection details.
+Create the required environment files for each service.
 
-### 4. Start the Services
+Provide the Condense Kafka broker details and the necessary application configuration.
 
-Start each producer, transform engine, and output API using the scripts defined in their respective `package.json` files.
+### 4. Start the Backend Services
+
+Start the EV telemetry producer, charging station producer, transform engine, and output API using the scripts configured in their respective `package.json` files.
 
 Ensure the Kafka broker is reachable and all required topics and permissions are configured.
 
 ### 5. Start the Frontend
+
+Open another terminal:
 
 ```bash
 cd frontend
@@ -384,7 +426,7 @@ npm install
 npm run dev
 ```
 
-### 6. Build for Production
+### 6. Build the Frontend for Production
 
 ```bash
 npm run build
@@ -398,7 +440,7 @@ frontend/dist/
 
 ---
 
-## Output API Endpoints
+## Output API Documentation
 
 The output API exposes REST endpoints and a Server-Sent Events stream.
 
@@ -437,7 +479,7 @@ The transform engine includes automated tests for range calculations, alert rule
 Run the test suite from the transform directory:
 
 ```bash
-cd transform
+cd pipeline/transform
 npm install
 npm test
 ```
@@ -452,37 +494,67 @@ The test suite covers:
 
 ---
 
-## Demo
+## Deployment
+
+### Backend & Streaming Services
+
+The backend services are containerized using Dockerfiles and deployed through Condense.
+
+Each service requires its own application configuration and environment variables.
+
+The Condense pipeline connects the producers, transform engine, and output API through Kafka topics.
+
+### Frontend Dashboard
+
+The frontend is deployed using Vercel.
+
+Recommended Vercel configuration:
+
+| Setting | Value |
+|---|---|
+| Framework Preset | Vite |
+| Root Directory | `frontend` |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Install Command | `npm install` |
+
+Configure `VITE_API_URL` with the deployed output API URL.
+
+---
+
+## Hackathon Demo
 
 **Project:** VoltIQ — Real-Time EV Range & Fleet Intelligence
 
 **Team:** The Outlier
 
-**Platform:** Condense
+**Streaming Platform:** Condense
 
 **Dashboard:** [Add deployed Vercel URL]
 
 **Demo Video:** [Add YouTube demo link]
 
-The demonstration covers:
+### Demo Walkthrough
 
-1. The EV fleet monitoring problem.
-2. Condense streaming pipeline architecture.
-3. Live vehicle telemetry and fleet visualization.
-4. OEM Range versus physics-adjusted True Range.
-5. Range-loss attribution and charging hub recommendations.
-6. Geofence events and battery safety alerts.
-7. Interactive dispatch simulation and AI recommendations.
+1. **Problem Introduction:** Explain why conventional OEM range estimates are insufficient for commercial EV fleet operations.
+2. **Condense Architecture:** Demonstrate the two input streams, Kafka topics, transformation engine, and output API.
+3. **Live Fleet Monitoring:** Show the Bengaluru fleet map and vehicle telemetry.
+4. **True-Range Intelligence:** Compare OEM Range with physics-adjusted True Range and explain the range-loss breakdown.
+5. **Charging Hub Intelligence:** Demonstrate charging hub recommendations and geofence events.
+6. **Safety Alerts:** Show thermal risk, cell imbalance, and range-margin alerts.
+7. **Dispatch Assistance:** Demonstrate custom vehicle dispatch and AI-assisted recommendations.
 
 ---
 
-## Why VoltIQ Matters
+## Why VoltIQ?
 
 VoltIQ aims to move commercial EV fleet operations beyond static battery estimates.
 
-By combining streaming telemetry, explainable range intelligence, charging hub awareness, and proactive safety monitoring, the platform helps operators understand what is happening across their fleet and make more informed operational decisions.
+By combining real-time streaming telemetry, physics-based range intelligence, charging hub awareness, and proactive battery safety monitoring, the platform helps operators understand fleet conditions and make more informed operational decisions.
 
-**From estimated range to intelligent range. From reactive monitoring to proactive fleet operations.**
+**From estimated range to intelligent range.**
+
+**From reactive monitoring to proactive fleet operations.**
 
 ---
 
@@ -499,5 +571,9 @@ Built for the Condense Hackathon.
 
 ## License
 
-This project is licensed under the terms of the license provided in the [`LICENSE`](LICENSE) file.
+This project is distributed under the terms of the license available in the [`LICENSE`](LICENSE) file.
+'''
 
+path = Path("/mnt/data/README.md")
+path.write_text(readme, encoding="utf-8")
+print(f"Created {path} ({path.stat().st_size:,} bytes)")
