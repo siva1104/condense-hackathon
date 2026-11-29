@@ -204,7 +204,7 @@ export default function App() {
         <header className="topbar">
           <div className="topbar-title">
             <span className="topbar-brandmark"><Activity size={18} /></span>
-            <div><span className="eyebrow">THE OUTLIER · {page.eyebrow}</span><h1>{page.title}</h1></div>
+            <div><span className="eyebrow">VoltIQ · {page.eyebrow}</span><h1>{page.title}</h1></div>
           </div>
           <div className="topbar-meta">
             <span className={`topbar-live ${connection}`}><i />{connection === "live" ? "LIVE" : connection === "unreachable" ? "OFFLINE" : "CONNECTING"}</span>
@@ -264,7 +264,7 @@ export default function App() {
           {activeView === "alerts" && <AlertsView alerts={dashboardSnapshot?.alerts ?? []} />}
           {activeView === "dispatch" && <DispatchAIView />}
           <footer className="app-footer">
-            <span>THE OUTLIER <i /> EV Control Tower</span>
+            <span>VoltIQ <i /> Real-Time EV Range &amp; Fleet Intelligence</span>
             <span>Condense Streaming API <b className={connection} /></span>
           </footer>
         </div>

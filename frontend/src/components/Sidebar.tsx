@@ -40,7 +40,7 @@ export function Sidebar({
         onNavigate("overview");
       }}>
         <span className="brand-mark"><Activity size={20} strokeWidth={2.2} /></span>
-        <span><strong>THE OUTLIER</strong><small>EV CONTROL TOWER</small></span>
+        <span><strong>VoltIQ</strong><small>Real-Time EV Range &amp; Fleet Intelligence</small></span>
       </a>
       <div className="sidebar-kicker">CONTROL CENTER</div>
       <nav className="side-nav" aria-label="Control tower views">
