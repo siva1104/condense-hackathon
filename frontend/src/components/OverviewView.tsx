@@ -139,14 +139,18 @@ export function OverviewView({
   snapshot,
   selectedVehicle,
   selectedVehicleId,
+  selectedHubId = null,
   theme,
   onSelectVehicle,
+  onSelectHub,
 }: {
   snapshot: DashboardSnapshot | null;
   selectedVehicle: Vehicle | null;
   selectedVehicleId: string | null;
+  selectedHubId?: string | null;
   theme: Theme;
   onSelectVehicle: (vehicleId: string) => void;
+  onSelectHub?: (hubId: string) => void;
 }) {
   const kpis = snapshot?.kpis;
   return (
@@ -181,17 +185,14 @@ export function OverviewView({
 
       <section className="overview-grid">
         <Panel title="Bengaluru fleet map" eyebrow="LIVE VEHICLE MONITORING" className="map-panel">
-          <div className="map-legend">
-            <span><i className="legend-dot healthy" /> Healthy</span>
-            <span><i className="legend-dot critical" /> Risk / thermal</span>
-            <span><i className="legend-ring" /> 500 m hub geofence</span>
-          </div>
           <LeafletMap
             vehicles={snapshot?.vehicles ?? []}
             hubs={snapshot?.hubs ?? []}
             selectedVehicleId={selectedVehicleId}
+            selectedHubId={selectedHubId}
             theme={theme}
             onSelectVehicle={onSelectVehicle}
+            onSelectHub={onSelectHub}
           />
         </Panel>
         <LiveAlerts snapshot={snapshot} />

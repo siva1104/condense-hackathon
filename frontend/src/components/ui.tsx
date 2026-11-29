@@ -23,8 +23,28 @@ export function formatIstTime(value: string | null | undefined): string {
   }).format(date)} IST`;
 }
 
+export type RiskLevel = "critical" | "high" | "normal";
+
+/** Critical = the existing at-risk rule (risk score >= 60 or pack temp >= 48°C). */
+export const CRITICAL_RISK_SCORE = 60;
+export const HIGH_RISK_SCORE = 35;
+export const CRITICAL_PACK_TEMP_C = 48;
+export const HIGH_PACK_TEMP_C = 45;
+
 export function isAtRisk(vehicle: { risk_score: number; pack_temp_c: number }): boolean {
-  return vehicle.risk_score >= 60 || vehicle.pack_temp_c >= 48;
+  return vehicle.risk_score >= CRITICAL_RISK_SCORE || vehicle.pack_temp_c >= CRITICAL_PACK_TEMP_C;
+}
+
+export function riskLevel(vehicle: { risk_score: number; pack_temp_c: number }): RiskLevel {
+  if (isAtRisk(vehicle)) return "critical";
+  if (vehicle.risk_score >= HIGH_RISK_SCORE || vehicle.pack_temp_c >= HIGH_PACK_TEMP_C) return "high";
+  return "normal";
+}
+
+export function riskLevelLabel(level: RiskLevel): string {
+  if (level === "critical") return "Critical risk";
+  if (level === "high") return "High risk";
+  return "Normal";
 }
 
 export function EmptyState({ title, detail }: { title: string; detail: string }) {
