@@ -1,6 +1,17 @@
 import { AlertTriangle, ArrowUpRight, BatteryCharging, Gauge, Pause, Route, Thermometer, Zap } from "lucide-react";
-import type { DashboardSnapshot, DemoSpeed, Vehicle } from "../types";
-import { CustomVehicleControls, EmptyState, formatIstTime, formatNumber, isAtRisk, Panel, VehicleStatusBadge } from "./ui";
+import type { DashboardSnapshot, DemoSpeed, Hub, Vehicle } from "../types";
+import {
+  CustomVehicleControls,
+  EmptyState,
+  formatIstTime,
+  formatNumber,
+  getVehicleOperationalState,
+  isAtRisk,
+  Panel,
+  riskLevel,
+  riskLevelLabel,
+  VehicleStatusBadge,
+} from "./ui";
 import { LeafletMap } from "./LeafletMap";
 
 function MetricCard({
@@ -60,7 +71,7 @@ function LiveAlerts({ snapshot }: { snapshot: DashboardSnapshot | null }) {
       )}
       {snapshot && (
         <div className="panel-footnote">
-          <span>{formatNumber(snapshot.stats.alertCount)} total alert events</span>
+          <span>{formatNumber(snapshot.stats.alertCount)} curated fleet alerts</span>
           <span className="tabular">{formatIstTime(snapshot.generated_at)}</span>
         </div>
       )}
@@ -78,14 +89,66 @@ function LossRow({ label, value, total }: { label: string; value: number; total:
   );
 }
 
+function VehicleStateSoC({ vehicle, charging = false }: { vehicle: Vehicle; charging?: boolean }) {
+  const width = Math.max(0, Math.min(100, vehicle.soc_pct));
+  return (
+    <div className={`vehicle-state-soc${charging ? " charging" : ""}`}>
+      <div className="vehicle-state-soc-heading">
+        <span>Battery SoC</span>
+        <strong className="tabular">{formatNumber(vehicle.soc_pct, 1)}%</strong>
+      </div>
+      <div className="vehicle-state-soc-track">
+        <span className="vehicle-state-soc-fill" style={{ width: `${width}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function InspectorStateRow({
+  label,
+  value,
+  warning = false,
+}: {
+  label: string;
+  value: string;
+  warning?: boolean;
+}) {
+  return (
+    <div className={`inspector-state-row${warning ? " warning" : ""}`}>
+      <span>{label}</span>
+      <strong className="tabular">{value}</strong>
+    </div>
+  );
+}
+
+function chargingHubName(vehicle: Vehicle, hubs: Hub[]): string | null {
+  const currentHub = hubs.find((hub) => hub.id === vehicle.current_hub_id);
+  if (currentHub) return currentHub.name;
+  if (!hubs.length) return vehicle.recommended_hub?.hub_name ?? null;
+
+  const radians = Math.PI / 180;
+  const nearest = hubs
+    .map((hub) => {
+      const latitudeDelta = (hub.lat - vehicle.lat) * radians;
+      const longitudeDelta = (hub.lng - vehicle.lng) * radians;
+      const haversine = Math.sin(latitudeDelta / 2) ** 2
+        + Math.cos(vehicle.lat * radians) * Math.cos(hub.lat * radians) * Math.sin(longitudeDelta / 2) ** 2;
+      return { hub, distance: 6_371_000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine)) };
+    })
+    .sort((left, right) => left.distance - right.distance)[0];
+  return nearest?.hub.name ?? vehicle.recommended_hub?.hub_name ?? null;
+}
+
 function SelectedVehicleInspector({
   vehicle,
+  hubs,
   onTogglePause,
   onSetDemoSpeed,
   onDivert,
   onRemoveVehicle,
 }: {
   vehicle: Vehicle | null;
+  hubs: Hub[];
   onTogglePause: (vehicle: Vehicle) => void;
   onSetDemoSpeed: (vehicleId: string, speed: DemoSpeed) => void;
   onDivert: (vehicleId: string) => void;
@@ -105,6 +168,9 @@ function SelectedVehicleInspector({
     { label: "Terrain", value: vehicle.range_loss_terrain_km },
     { label: "Thermal", value: vehicle.range_loss_thermal_km },
   ];
+  const state = getVehicleOperationalState(vehicle);
+  const moving = state === "moving";
+  const hubName = state === "charging" ? chargingHubName(vehicle, hubs) : null;
 
   return (
     <Panel
@@ -113,7 +179,11 @@ function SelectedVehicleInspector({
       action={
         <div className="inspector-status">
           <VehicleStatusBadge vehicle={vehicle} />
-          <span className={`risk-badge ${isAtRisk(vehicle) ? "critical" : "healthy"}`}>{isAtRisk(vehicle) ? "At risk" : "Within range"}</span>
+          {moving && (
+            <span className={`risk-badge ${isAtRisk(vehicle) ? "critical" : "healthy"}`}>
+              {riskLevelLabel(riskLevel(vehicle))}
+            </span>
+          )}
         </div>
       }
       className="inspector-panel"
@@ -122,31 +192,64 @@ function SelectedVehicleInspector({
         <div className="inspector-identity">
           <span className="inspector-vehicle-icon"><Zap size={19} /></span>
           <span><strong>{vehicle.vehicle_id} {vehicle.is_custom && <i className="custom-tag">CUSTOM</i>}</strong><small>{vehicle.vehicle_type}</small></span>
-          <span className="risk-score tabular">Risk {formatNumber(vehicle.risk_score)}</span>
+          {moving && <span className="risk-score tabular">Risk {formatNumber(vehicle.risk_score)}/100</span>}
         </div>
-        <div className="range-comparison">
-          <div className="range-stat"><span>OEM range</span><strong className="tabular">{formatNumber(vehicle.oem_range_km, 1)} <small>km</small></strong></div>
-          <ArrowUpRight size={15} className="range-arrow" />
-          <div className="range-stat"><span>True range</span><strong className="tabular">{formatNumber(vehicle.true_range_km, 1)} <small>km</small></strong></div>
-          <div className="range-loss-total"><span>Range loss</span><strong className="tabular">{formatNumber(vehicle.range_loss_total_km, 1)} <small>km</small></strong></div>
-        </div>
-        <div className="inspector-bottom">
-          <div className="inspector-losses">
-            <h3>Range loss breakdown</h3>
-            {lossRows.map((row) => <LossRow key={row.label} label={row.label} value={row.value} total={vehicle.range_loss_total_km} />)}
+        {moving ? (
+          <>
+            <div className="range-comparison">
+              <div className="range-stat"><span>OEM range</span><strong className="tabular">{formatNumber(vehicle.oem_range_km, 1)} <small>km</small></strong></div>
+              <ArrowUpRight size={15} className="range-arrow" />
+              <div className="range-stat"><span>True range</span><strong className="tabular">{formatNumber(vehicle.true_range_km, 1)} <small>km</small></strong></div>
+              <div className="range-loss-total"><span>Range loss</span><strong className="tabular">{formatNumber(vehicle.range_loss_total_km, 1)} <small>km</small></strong></div>
+            </div>
+            <div className="inspector-bottom">
+              <div className="inspector-losses">
+                <h3>Range loss breakdown</h3>
+                {lossRows.map((row) => <LossRow key={row.label} label={row.label} value={row.value} total={vehicle.range_loss_total_km} />)}
+              </div>
+              <div className="battery-details">
+                <h3>Battery & charging</h3>
+                <div className="battery-stat"><Thermometer size={14} /><span>Pack temperature</span><strong className="tabular">{formatNumber(vehicle.pack_temp_c, 1)} °C</strong></div>
+                <div className="battery-stat"><BatteryCharging size={14} /><span>Cell delta</span><strong className="tabular">{formatNumber(vehicle.cell_delta_mv, 1)} mV</strong></div>
+                <div className="battery-stat"><Gauge size={14} /><span>Energy use</span><strong className="tabular">{formatNumber(vehicle.adjusted_wh_per_km, 1)} Wh/km</strong></div>
+              </div>
+              <div className="recommended-hub">
+                <div><span className="micro-label">RECOMMENDED CHARGING HUB</span><strong>{vehicle.recommended_hub?.hub_name ?? "No hub recommendation"}</strong></div>
+                <span className="recommended-distance tabular">{vehicle.recommended_hub ? `${formatNumber(vehicle.recommended_hub.distance_km, 1)} km` : "—"}</span>
+                <p>{vehicle.recommended_hub?.reason ?? "No live recommendation is available for this vehicle."}</p>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className={`inspector-state-panel ${state}`}>
+            <VehicleStateSoC vehicle={vehicle} charging={state === "charging"} />
+            <div className="inspector-state-rows">
+              {state === "charging" && (
+                <>
+                  {hubName && <InspectorStateRow label="Charging at" value={hubName} />}
+                  {vehicle.remaining_route_km > 0.2 && vehicle.trip_status !== "ARRIVED"
+                    ? <InspectorStateRow label="Destination" value={`${formatNumber(vehicle.remaining_route_km, 1)} km left`} />
+                    : <InspectorStateRow label="Trip Status" value="Completed · Taking Rest" />}
+                  {vehicle.pack_temp_c >= 48
+                    ? <InspectorStateRow label="Thermal Warning" value={`${formatNumber(vehicle.pack_temp_c, 1)} °C`} warning />
+                    : <InspectorStateRow label="Pack Temp" value={`${formatNumber(vehicle.pack_temp_c, 1)} °C`} />}
+                </>
+              )}
+              {state === "resting" && (
+                <>
+                  <InspectorStateRow label="Cargo" value="Unloaded (0 kg)" />
+                  <InspectorStateRow label="Pack Temp" value={`${formatNumber(vehicle.pack_temp_c, 1)} °C`} />
+                </>
+              )}
+              {state === "stopped" && (
+                <>
+                  <InspectorStateRow label="Destination" value={`${formatNumber(vehicle.remaining_route_km, 1)} km left to destination`} />
+                  <InspectorStateRow label="True Range" value={`${formatNumber(vehicle.true_range_km, 1)} km`} />
+                </>
+              )}
+            </div>
           </div>
-          <div className="battery-details">
-            <h3>Battery & charging</h3>
-            <div className="battery-stat"><Thermometer size={14} /><span>Pack temperature</span><strong className="tabular">{formatNumber(vehicle.pack_temp_c, 1)} °C</strong></div>
-            <div className="battery-stat"><BatteryCharging size={14} /><span>Cell delta</span><strong className="tabular">{formatNumber(vehicle.cell_delta_mv, 1)} mV</strong></div>
-            <div className="battery-stat"><Gauge size={14} /><span>Energy use</span><strong className="tabular">{formatNumber(vehicle.adjusted_wh_per_km, 1)} Wh/km</strong></div>
-          </div>
-          <div className="recommended-hub">
-            <div><span className="micro-label">RECOMMENDED CHARGING HUB</span><strong>{vehicle.recommended_hub?.hub_name ?? "No hub recommendation"}</strong></div>
-            <span className="recommended-distance tabular">{vehicle.recommended_hub ? `${formatNumber(vehicle.recommended_hub.distance_km, 1)} km` : "—"}</span>
-            <p>{vehicle.recommended_hub?.reason ?? "No live recommendation is available for this vehicle."}</p>
-          </div>
-        </div>
+        )}
         <CustomVehicleControls
           vehicle={vehicle}
           onTogglePause={onTogglePause}
@@ -163,38 +266,28 @@ export function OverviewView({
   snapshot,
   selectedVehicle,
   selectedVehicleId,
-<<<<<<< HEAD
   selectedHubId = null,
-  theme,
   onSelectVehicle,
   onSelectHub,
-=======
-  onSelectVehicle,
   pickMode,
   onMapPick,
   onTogglePause,
   onSetDemoSpeed,
   onDivert,
   onRemoveVehicle,
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
 }: {
   snapshot: DashboardSnapshot | null;
   selectedVehicle: Vehicle | null;
   selectedVehicleId: string | null;
-<<<<<<< HEAD
   selectedHubId?: string | null;
-  theme: Theme;
   onSelectVehicle: (vehicleId: string) => void;
   onSelectHub?: (hubId: string) => void;
-=======
-  onSelectVehicle: (vehicleId: string) => void;
   pickMode: "start" | "stop" | null;
   onMapPick: (lat: number, lng: number) => void;
   onTogglePause: (vehicle: Vehicle) => void;
   onSetDemoSpeed: (vehicleId: string, speed: DemoSpeed) => void;
   onDivert: (vehicleId: string) => void;
   onRemoveVehicle: (vehicleId: string) => void;
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
 }) {
   const kpis = snapshot?.kpis;
   return (
@@ -229,8 +322,6 @@ export function OverviewView({
 
       <section className="overview-grid">
         <Panel title="Bengaluru fleet map" eyebrow="LIVE VEHICLE MONITORING" className="map-panel">
-<<<<<<< HEAD
-=======
           <div className="map-legend">
             <span>
               <i className="legend-marker vehicle normal">
@@ -250,24 +341,18 @@ export function OverviewView({
               <i className="legend-marker hub">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v14H5.5V5A1.5 1.5 0 0 1 7 3.5Z"/><path fill="#10b981" d="m13.1 6.5-4 6h2.8l-.6 5 4.1-6h-2.8z"/><path d="M9 19v2m6-2v2" fill="none" stroke="#fff" strokeLinecap="round" strokeWidth={1.5} /></svg>
               </i>
-              Charging Hub (500 m)
+              Charging Hub
             </span>
           </div>
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
           <LeafletMap
             vehicles={snapshot?.vehicles ?? []}
             hubs={snapshot?.hubs ?? []}
             selectedVehicleId={selectedVehicleId}
-<<<<<<< HEAD
             selectedHubId={selectedHubId}
-            theme={theme}
             onSelectVehicle={onSelectVehicle}
             onSelectHub={onSelectHub}
-=======
-            onSelectVehicle={onSelectVehicle}
             pickMode={pickMode}
             onMapPick={onMapPick}
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
           />
         </Panel>
         <LiveAlerts snapshot={snapshot} />
@@ -275,6 +360,7 @@ export function OverviewView({
 
       <SelectedVehicleInspector
         vehicle={selectedVehicle}
+        hubs={snapshot?.hubs ?? []}
         onTogglePause={onTogglePause}
         onSetDemoSpeed={onSetDemoSpeed}
         onDivert={onDivert}

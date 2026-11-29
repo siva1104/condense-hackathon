@@ -24,6 +24,10 @@ export type Vehicle = {
   weather_condition: string;
   current_hub_id: string | null;
   recommended_hub: RecommendedHub | null;
+  fleet_route_id?: string;
+  fleet_corridor?: string;
+  terrain_profile?: string;
+  operating_role?: string;
   is_custom?: true;
   payload_kg?: number;
   max_payload_kg?: number;

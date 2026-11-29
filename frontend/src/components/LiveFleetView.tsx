@@ -1,7 +1,18 @@
 import { useMemo, useState } from "react";
 import { ArrowDownWideNarrow, Search, SlidersHorizontal } from "lucide-react";
 import type { DemoSpeed, Vehicle } from "../types";
-import { CustomVehicleControls, EmptyState, formatIstTime, formatNumber, isAtRisk, Panel, VehicleStatusBadge } from "./ui";
+import {
+  CustomVehicleControls,
+  EmptyState,
+  formatIstTime,
+  formatNumber,
+  getVehicleOperationalState,
+  isAtRisk,
+  Panel,
+  riskLevel,
+  riskLevelLabel,
+  VehicleStatusBadge,
+} from "./ui";
 
 export function LiveFleetView({
   vehicles,
@@ -26,7 +37,9 @@ export function LiveFleetView({
   const [atRiskOnly, setAtRiskOnly] = useState(false);
   const filteredVehicles = useMemo(() => vehicles
     .filter((vehicle) => !atRiskOnly || isAtRisk(vehicle))
-    .filter((vehicle) => `${vehicle.vehicle_id} ${vehicle.vehicle_type}`.toLowerCase().includes(query.toLowerCase()))
+    .filter((vehicle) => (
+      `${vehicle.vehicle_id} ${vehicle.vehicle_type} ${vehicle.operating_role ?? ""} ${vehicle.terrain_profile ?? ""} ${vehicle.fleet_corridor ?? ""}`
+    ).toLowerCase().includes(query.toLowerCase()))
     .sort((left, right) => right.risk_score - left.risk_score), [atRiskOnly, query, vehicles]);
 
   return (
@@ -77,6 +90,9 @@ export function LiveFleetView({
               <tbody>
                 {filteredVehicles.map((vehicle) => {
                   const atRisk = isAtRisk(vehicle);
+                  const state = getVehicleOperationalState(vehicle);
+                  const showDrivingRange = state === "moving" || state === "stopped";
+                  const socWidth = Math.max(0, Math.min(100, vehicle.soc_pct));
                   return (
                     <tr
                       key={vehicle.vehicle_id}
@@ -94,12 +110,41 @@ export function LiveFleetView({
                       <td>
                         <span className="vehicle-id">{vehicle.vehicle_id} {vehicle.is_custom && <i className="custom-tag">CUSTOM</i>}</span>
                         <small className="vehicle-type">{vehicle.vehicle_type}</small>
+                        {vehicle.operating_role && (
+                          <small className="vehicle-type">{vehicle.operating_role} · {vehicle.terrain_profile}</small>
+                        )}
                       </td>
-                      <td className={`tabular ${atRisk ? "critical-text" : ""}`}>{formatNumber(vehicle.risk_score)}</td>
-                      <td className="tabular">{formatNumber(vehicle.soc_pct, 1)}%</td>
-                      <td className="tabular">{formatNumber(vehicle.true_range_km, 1)} km</td>
-                      <td className="tabular">{formatNumber(vehicle.remaining_route_km, 1)} km</td>
-                      <td className={`tabular ${vehicle.pack_temp_c >= 48 ? "critical-text" : ""}`}>{formatNumber(vehicle.pack_temp_c, 1)} °C</td>
+                      <td className="fleet-risk-cell">
+                        {state === "moving" ? (
+                          <>
+                            <strong className={`tabular ${atRisk ? "critical-text" : ""}`}>{formatNumber(vehicle.risk_score)}/100</strong>
+                            <small className={riskLevel(vehicle) === "normal" ? "" : "critical-text"}>{riskLevelLabel(riskLevel(vehicle))}</small>
+                          </>
+                        ) : <span className="muted-cell">—</span>}
+                      </td>
+                      <td>
+                        <div className={`fleet-soc-cell${state === "charging" ? " charging" : ""}`}>
+                          <span className="tabular">{formatNumber(vehicle.soc_pct, 1)}%</span>
+                          {state === "charging" && (
+                            <span className="fleet-soc-track"><i style={{ width: `${socWidth}%` }} /></span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="tabular">{showDrivingRange ? `${formatNumber(vehicle.true_range_km, 1)} km` : "—"}</td>
+                      <td className="tabular">
+                        {state === "resting" || (state === "charging" && (vehicle.remaining_route_km <= 0.2 || vehicle.trip_status === "ARRIVED"))
+                          ? "Completed · Taking Rest"
+                          : state === "charging"
+                            ? `${formatNumber(vehicle.remaining_route_km, 1)} km left`
+                            : state === "stopped"
+                              ? `${formatNumber(vehicle.remaining_route_km, 1)} km left to destination`
+                              : `${formatNumber(vehicle.remaining_route_km, 1)} km left`}
+                      </td>
+                      <td className={`tabular ${vehicle.pack_temp_c >= 48 ? "critical-text" : ""}`}>
+                        {state === "charging" && vehicle.pack_temp_c >= 48
+                          ? `Thermal Warning · ${formatNumber(vehicle.pack_temp_c, 1)} °C`
+                          : `${formatNumber(vehicle.pack_temp_c, 1)} °C`}
+                      </td>
                       <td><VehicleStatusBadge vehicle={vehicle} /></td>
                       <td className="tabular">{formatIstTime(snapshotTime)}</td>
                       <td>

@@ -10,7 +10,25 @@
       "building": "yes",
       "name": null,
       "distance_from_original_m": 52.1,
-      "road_clearance_m": 42.8
+      "road_clearance_m": 42.8,
+      "parkingFront": {
+        "lat": 12.969583761677814,
+        "lng": 77.74946121935982
+      },
+      "parkingBays": [
+        {
+          "lat": 12.969557613962477,
+          "lng": 77.74958745519963
+        },
+        {
+          "lat": 12.969583761677814,
+          "lng": 77.74946121935982
+        },
+        {
+          "lat": 12.969609909393153,
+          "lng": 77.74933498352001
+        }
+      ]
     },
     "HUB-KRM": {
       "osm_way_id": 345860746,
@@ -19,7 +37,25 @@
       "building": "yes",
       "name": null,
       "distance_from_original_m": 36.7,
-      "road_clearance_m": 36.6
+      "road_clearance_m": 36.6,
+      "parkingFront": {
+        "lat": 12.935757686104315,
+        "lng": 77.62416910224945
+      },
+      "parkingBays": [
+        {
+          "lat": 12.935694804322067,
+          "lng": 77.62405735188982
+        },
+        {
+          "lat": 12.935757686104315,
+          "lng": 77.62416910224945
+        },
+        {
+          "lat": 12.935820567886564,
+          "lng": 77.62428085260909
+        }
+      ]
     },
     "HUB-ORR": {
       "osm_way_id": 1499794333,
@@ -28,7 +64,25 @@
       "building": "yes",
       "name": null,
       "distance_from_original_m": 36.1,
-      "road_clearance_m": 35.6
+      "road_clearance_m": 35.6,
+      "parkingFront": {
+        "lat": 12.927697375014182,
+        "lng": 77.6766720934993
+      },
+      "parkingBays": [
+        {
+          "lat": 12.927818853289137,
+          "lng": 77.6766386970087
+        },
+        {
+          "lat": 12.927697375014182,
+          "lng": 77.6766720934993
+        },
+        {
+          "lat": 12.927575896739226,
+          "lng": 77.67670548998991
+        }
+      ]
     },
     "HUB-ECY": {
       "osm_way_id": 264102769,
@@ -37,7 +91,25 @@
       "building": "yes",
       "name": null,
       "distance_from_original_m": 80.7,
-      "road_clearance_m": 50.3
+      "road_clearance_m": 50.3,
+      "parkingFront": {
+        "lat": 12.845949270805018,
+        "lng": 77.65981367865788
+      },
+      "parkingBays": [
+        {
+          "lat": 12.846044185771989,
+          "lng": 77.65972905232206
+        },
+        {
+          "lat": 12.845949270805018,
+          "lng": 77.65981367865788
+        },
+        {
+          "lat": 12.84585435583805,
+          "lng": 77.65989830499372
+        }
+      ]
     }
   }
 }

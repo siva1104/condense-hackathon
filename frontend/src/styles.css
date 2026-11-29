@@ -350,8 +350,6 @@ tr:focus-visible {
   padding: 0 33px;
   backdrop-filter: blur(14px);
 }
-<<<<<<< HEAD
-
 .topbar-title {
   display: flex;
   align-items: center;
@@ -365,7 +363,6 @@ tr:focus-visible {
   border-radius: 7px;
   background: var(--surface);
 }
-=======
 .topbar-title { display: flex; align-items: center; gap: 11px; }
 .topbar-brandmark { width: 31px; height: 31px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
 .topbar-title .eyebrow { display: block; margin-bottom: 4px; font-size: 8px; }
@@ -421,9 +418,10 @@ tr:focus-visible {
 .vehicle-state-badge { display: inline-flex; min-height: 22px; align-items: center; justify-content: center; gap: 5px; border: 1px solid transparent; border-radius: 999px; padding: 3px 7px; color: #fff; font-size: 8px; font-weight: 650; letter-spacing: .25px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vehicle-state-badge.charging { border-color: #10b981; background: #10b981; animation: charging-badge-blink 1.4s ease-in-out infinite; }
 .vehicle-state-badge.stopped { border-color: #475569; background: #475569; }
+.vehicle-state-badge.resting { border-color: #475569; background: #475569; }
 .vehicle-state-badge.moving { border-color: #3b82f6; background: #3b82f6; }
 .vehicle-state-badge.moving.critical { border-color: #ef4444; background: #ef4444; }
-.vehicle-state-badge > svg { flex: 0 0 auto; }
+.vehicle-state-badge > svg { display: inline-block; width: 12px; height: 12px; flex: 0 0 12px; }
 .vehicle-state-badge > i { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 50%; background: #fff; }
 .inspector-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
 .map-frame { position: relative; display: flex; min-height: 520px; flex: 1 1 auto; overflow: hidden; width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 5px; background: var(--map-surface); }
@@ -443,10 +441,11 @@ tr:focus-visible {
 .vehicle-marker.stopped:not(.critical) { background: #475569; }
 .vehicle-marker.selected { transform: scale(1.12); box-shadow: 0 0 0 2px var(--map-contrast), 0 0 0 5px var(--map-ring-outer), 0 2px 8px rgb(0 0 0 / 40%); }
 .marker-state-pill { position: absolute; z-index: 2; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); pointer-events: none; }
-.marker-stopped-pill { position: absolute; z-index: 2; top: 2px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.marker-stopped-pill { position: absolute; z-index: 2; bottom: calc(100% + 4px); top: auto; left: 50%; transform: translateX(-50%); pointer-events: none; }
 .marker-charging-badge { display: inline-flex; height: 16px; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--emerald); border-radius: 999px; background: var(--surface); color: var(--text); padding: 1px 6px; font-size: 10px; font-weight: 650; line-height: 1; white-space: nowrap; animation: charging-badge-blink 1.4s ease-in-out infinite; }
 .marker-charging-badge svg { display: block; width: 10px; height: 10px; color: var(--emerald); }
 .hub-marker { border-radius: 9px; background: var(--emerald); }
+.hub-marker.selected { box-shadow: 0 0 0 2px var(--map-contrast), 0 0 0 5px var(--map-ring-outer), 0 2px 8px rgb(0 0 0 / 40%); }
 .leaflet-popup.outlier-popup { font-variant-numeric: tabular-nums; }
 .leaflet-popup.outlier-popup .leaflet-popup-content-wrapper { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); box-shadow: 0 5px 20px rgb(0 0 0 / 24%); color: var(--text); }
 .leaflet-popup.outlier-popup .leaflet-popup-tip { border: 1px solid var(--border); background: var(--surface); box-shadow: 2px 2px 4px rgb(0 0 0 / 12%); }
@@ -457,6 +456,32 @@ tr:focus-visible {
 .outlier-popup-content dt { color: var(--muted); font-size: 9px; }
 .outlier-popup-content dd { margin: 0; color: var(--text); font-size: 9px; font-weight: 550; text-align: right; }
 .outlier-popup-content dd.popup-risk.critical { color: var(--crimson); }
+.leaflet-popup.ev-leaflet-popup { font-variant-numeric: tabular-nums; }
+.leaflet-popup.ev-leaflet-popup .leaflet-popup-content-wrapper { border: 1px solid var(--line); border-radius: 7px; background: var(--surface); box-shadow: 0 8px 26px rgb(0 0 0 / 28%); color: var(--text); }
+.leaflet-popup.ev-leaflet-popup .leaflet-popup-tip { border: 1px solid var(--line); background: var(--surface); }
+.leaflet-popup.ev-leaflet-popup .leaflet-popup-content { width: 240px; max-width: calc(100vw - 72px); min-width: 0; margin: 0; }
+.leaflet-popup.ev-leaflet-popup a.leaflet-popup-close-button { top: 10px; right: 10px; display: grid; width: 18px; height: 18px; place-items: center; border-radius: 4px; background: var(--surface-inset); color: var(--muted); font: 16px/1 sans-serif; }
+.leaflet-popup.ev-leaflet-popup a.leaflet-popup-close-button:hover,
+.leaflet-popup.ev-leaflet-popup a.leaflet-popup-close-button:focus { background: var(--line); color: var(--text); }
+.ev-popup { width: 240px; max-width: calc(100vw - 72px); padding: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+.ev-popup-header { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; padding-right: 26px; }
+.ev-popup-header > strong { overflow: hidden; color: var(--text); font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.ev-popup-pill { display: inline-flex; min-height: 20px; flex: 0 0 auto; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-inset); color: var(--muted); padding: 2px 8px; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.ev-popup-pill svg { display: inline-block; width: 12px !important; height: 12px !important; flex-shrink: 0; }
+.ev-popup-pill.charging { border-color: #10b98180; background: #10b98112; color: var(--emerald); }
+.ev-popup-pill.charging svg { animation: ev-popup-bolt-pulse 1.4s ease-in-out infinite; }
+.ev-popup-pill.stopped, .ev-popup-pill.resting { border-color: #475569; background: #475569; color: #fff; }
+.ev-popup-pill.moving { border-color: #3b82f680; background: #3b82f614; color: #3b82f6; }
+.ev-popup-soc { margin-top: 13px; }
+.ev-popup-soc-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; }
+.ev-popup-soc-heading strong { color: var(--text); font-size: 13px; font-weight: 650; }
+.ev-popup-soc-track { display: block; overflow: hidden; height: 6px; margin-top: 7px; border-radius: 999px; background: var(--track); }
+.ev-popup-soc-fill { position: relative; display: block; overflow: hidden; height: 100%; border-radius: inherit; background: var(--emerald); }
+.ev-popup-soc-fill.charging::after { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 15%, rgb(255 255 255 / 38%) 50%, transparent 85%); content: ""; animation: ev-popup-shimmer 1.8s linear infinite; }
+.ev-popup-details { margin-top: 10px; }
+.ev-popup-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line-soft); padding: 8px 0 0; margin-top: 7px; color: var(--muted); font-size: 10px; line-height: 1.35; }
+.ev-popup-row strong { color: var(--text); font-size: 10px; font-weight: 560; text-align: right; }
+.ev-popup-row.warning, .ev-popup-row.warning strong { color: var(--crimson); }
 .hub-popup-vehicles { display: flex; max-height: 74px; flex-wrap: wrap; gap: 4px; overflow-y: auto; margin: 9px 0 0; padding: 0; list-style: none; }
 .hub-popup-vehicles li { border: 1px solid var(--border); border-radius: 3px; background: var(--surface-inset); color: var(--text); padding: 3px 5px; font-size: 8px; }
 .leaflet-control-zoom { overflow: hidden; border: 1px solid var(--line) !important; border-radius: 5px !important; }
@@ -487,6 +512,18 @@ tr:focus-visible {
 
 .inspector-panel { padding-bottom: 16px; }
 .inspector-content { margin-top: 15px; }
+.vehicle-state-soc { margin-top: 15px; }
+.vehicle-state-soc-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 9px; }
+.vehicle-state-soc-heading strong { color: var(--text); font-size: 14px; font-weight: 620; }
+.vehicle-state-soc-track { display: block; overflow: hidden; height: 6px; margin-top: 7px; border-radius: 999px; background: var(--track); }
+.vehicle-state-soc-fill { position: relative; display: block; height: 100%; border-radius: inherit; background: var(--emerald); }
+.vehicle-state-soc.charging .vehicle-state-soc-fill::after { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 15%, rgb(255 255 255 / 38%) 50%, transparent 85%); content: ""; animation: ev-popup-shimmer 1.8s linear infinite; }
+.inspector-state-panel { max-width: 520px; margin-top: 17px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-inset); padding: 13px; }
+.inspector-state-panel .vehicle-state-soc { margin-top: 0; }
+.inspector-state-rows { margin-top: 9px; }
+.inspector-state-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line-soft); padding: 9px 0 0; margin-top: 8px; color: var(--muted); font-size: 9px; }
+.inspector-state-row strong { color: var(--text); font-size: 9px; font-weight: 560; text-align: right; }
+.inspector-state-row.warning, .inspector-state-row.warning strong { color: var(--crimson); }
 .inspector-identity { display: flex; align-items: center; gap: 10px; }
 .inspector-vehicle-icon { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid #10b98145; border-radius: 6px; color: var(--emerald); }
 .inspector-identity > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 4px; }
@@ -537,7 +574,6 @@ tr:focus-visible {
 .route-pin { display: grid; width: 25px; height: 25px; place-items: center; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 1px 5px #0008; color: #fff; font-size: 10px; font-weight: 750; }
 .route-pin.start { background: #3b82f6; }
 .route-pin.stop { background: #ef4444; }
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
 
 .topbar-title .eyebrow {
   display: block;
@@ -576,11 +612,9 @@ tr:focus-visible {
   background: var(--quiet);
 }
 
-<<<<<<< HEAD
 .topbar-live.live {
   color: var(--emerald);
 }
-=======
 .dispatch-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(250px, .75fr); align-items: start; gap: 14px; }
 .dispatch-panel { display: flex; min-height: 560px; flex-direction: column; }
 .chat-transcript { display: flex; min-height: 325px; flex: 1; flex-direction: column; justify-content: center; margin-top: 14px; border: 1px solid var(--line-soft); border-radius: 5px; background: var(--surface-chat); padding: 15px; }
@@ -665,14 +699,12 @@ tr:focus-visible {
 .capability-list > div > span:last-child { display: flex; flex-direction: column; gap: 5px; }
 .capability-list strong { color: var(--text); font-size: 10px; font-weight: 560; }
 .capability-list small { color: var(--muted); font-size: 9px; line-height: 1.5; }
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
 
 .topbar-live.live i {
   background: var(--emerald);
   box-shadow: 0 0 8px #10b98166;
 }
 
-<<<<<<< HEAD
 .topbar-live.unreachable {
   color: var(--crimson);
 }
@@ -1328,19 +1360,6 @@ tr:focus-visible {
   text-align: right;
 }
 
-.leaflet-tooltip.outlier-tooltip {
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
-  box-shadow: none;
-  color: var(--text);
-  font-size: 10px;
-}
-
-.leaflet-tooltip.outlier-tooltip::before {
-  border-top-color: var(--surface);
-}
-
 .leaflet-control-zoom {
   overflow: hidden;
   border: 1px solid var(--line) !important;
@@ -1877,6 +1896,44 @@ tr:focus-visible {
 
 .critical-text {
   color: var(--crimson) !important;
+}
+
+.fleet-risk-cell strong,
+.fleet-risk-cell small {
+  display: block;
+}
+
+.fleet-risk-cell small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.fleet-soc-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.fleet-soc-track {
+  display: block;
+  overflow: hidden;
+  width: 68px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.fleet-soc-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--emerald);
+}
+
+.muted-cell {
+  color: var(--quiet);
 }
 
 .table-status {
@@ -2543,12 +2600,14 @@ tr:focus-visible {
     transition-duration: .01ms !important;
   }
 }
-=======
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes charging-badge-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes marker-pulse { 0% { transform: scale(.85); opacity: .8; } 80%, 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes ev-popup-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes ev-popup-bolt-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
+
 
 @media (max-width: 1200px) {
   .sidebar {
@@ -2629,7 +2688,7 @@ tr:focus-visible {
 }
 
 @media (max-width: 700px) {
-<<<<<<< HEAD
+
   .sidebar {
     inset: auto 0 0;
     display: flex;
@@ -2943,8 +3002,7 @@ tr:focus-visible {
   .app-footer {
     font-size: 7px;
   }
-}
-=======
+
   .sidebar { inset: auto 0 0; display: flex; width: 100%; height: calc(101px + env(safe-area-inset-bottom)); flex-direction: column; border: 0; border-top: 1px solid var(--line); padding: 4px 5px max(5px, env(safe-area-inset-bottom)); }
   .brand, .sidebar-kicker { display: none; }
   .side-nav { height: 54px; flex: 0 0 54px; flex-direction: row; align-items: stretch; justify-content: space-around; gap: 0; }
@@ -3017,4 +3075,3 @@ tr:focus-visible {
   .dispatch-pick-banner button { flex: 0 0 auto; }
   .dispatch-spec-note { max-width: 55%; line-height: 1.4; }
 }
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)

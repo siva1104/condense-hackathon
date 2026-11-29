@@ -74,7 +74,9 @@ export function escapeHtml(value: string): string {
 /** Maps a vehicle to the marker tone used on the map: normal (blue) vs risky (red shades). */
 export function vehicleMarkerTone(vehicle: { risk_score: number; pack_temp_c: number }): VehicleMarkerTone {
     const level: RiskLevel = riskLevel(vehicle);
-    return level === "normal" ? "normal" : level;
+    if (level === "normal") return "normal";
+    if (level === "high") return "high";
+    return "critical";
 }
 
 /** Any vehicle flagged high-risk or critical is drawn with a red car marker. */

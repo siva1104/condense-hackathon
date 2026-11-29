@@ -14,6 +14,7 @@ import {
     vehicleMarkerTone,
     vehiclePopupHtml,
 } from "./mapMarkers";
+import { getVehicleOperationalState, riskLevel, riskLevelLabel } from "../components/ui";
 
 /** Minimal vehicle fixture — only the fields the marker helpers read. */
 function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
@@ -75,6 +76,29 @@ describe("vehicleMarkerTone", () => {
 
     it("returns 'critical' when pack temperature crosses the critical threshold", () => {
         expect(vehicleMarkerTone(makeVehicle({ risk_score: 5, pack_temp_c: 50 }))).toBe("critical");
+    });
+});
+
+describe("vehicle risk labels and operational state", () => {
+    it("labels thermal risk without misclassifying the risk score as critical", () => {
+        const vehicle = makeVehicle({ risk_score: 35, pack_temp_c: 50 });
+        expect(riskLevel(vehicle)).toBe("thermal");
+        expect(riskLevelLabel(riskLevel(vehicle))).toBe("Thermal Alert");
+        expect(vehiclePopupHtml(vehicle)).not.toContain("Critical risk");
+    });
+
+    it("uses the critical label only when the risk score reaches the threshold", () => {
+        const vehicle = makeVehicle({ risk_score: 60, pack_temp_c: 50 });
+        expect(riskLevel(vehicle)).toBe("critical");
+        expect(riskLevelLabel(riskLevel(vehicle))).toBe("Critical risk");
+    });
+
+    it("distinguishes charging, resting, stopped, and moving states", () => {
+        expect(getVehicleOperationalState(makeVehicle({ charging_state: "CHARGING", speed_kmph: 0 }))).toBe("charging");
+        expect(getVehicleOperationalState(makeVehicle({ speed_kmph: 0, remaining_route_km: 0.1 }))).toBe("resting");
+        expect(getVehicleOperationalState(makeVehicle({ speed_kmph: 0, remaining_route_km: 12, trip_status: "ARRIVED" }))).toBe("resting");
+        expect(getVehicleOperationalState(makeVehicle({ speed_kmph: 0, remaining_route_km: 12 }))).toBe("stopped");
+        expect(getVehicleOperationalState(makeVehicle({ speed_kmph: 20 }))).toBe("moving");
     });
 });
 

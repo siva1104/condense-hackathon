@@ -23,45 +23,68 @@ export function formatIstTime(value: string | null | undefined): string {
   }).format(date)} IST`;
 }
 
-<<<<<<< HEAD
-export type RiskLevel = "critical" | "high" | "normal";
+export type RiskLevel = "critical" | "thermal" | "range" | "high" | "normal";
 
-/** Critical = the existing at-risk rule (risk score >= 60 or pack temp >= 48°C). */
 export const CRITICAL_RISK_SCORE = 60;
 export const HIGH_RISK_SCORE = 35;
 export const CRITICAL_PACK_TEMP_C = 48;
 export const HIGH_PACK_TEMP_C = 45;
 
-export function isAtRisk(vehicle: { risk_score: number; pack_temp_c: number }): boolean {
-  return vehicle.risk_score >= CRITICAL_RISK_SCORE || vehicle.pack_temp_c >= CRITICAL_PACK_TEMP_C;
+type VehicleRiskInput = {
+  risk_score: number;
+  pack_temp_c: number;
+  range_deficit_km?: number;
+};
+
+export function isAtRisk(vehicle: VehicleRiskInput): boolean {
+  return vehicle.risk_score >= CRITICAL_RISK_SCORE
+    || vehicle.pack_temp_c >= CRITICAL_PACK_TEMP_C
+    || (vehicle.range_deficit_km ?? 0) > 0;
 }
 
-export function riskLevel(vehicle: { risk_score: number; pack_temp_c: number }): RiskLevel {
-  if (isAtRisk(vehicle)) return "critical";
+export function riskLevel(vehicle: VehicleRiskInput): RiskLevel {
+  if (vehicle.risk_score >= CRITICAL_RISK_SCORE) return "critical";
+  if (vehicle.pack_temp_c >= CRITICAL_PACK_TEMP_C) return "thermal";
+  if ((vehicle.range_deficit_km ?? 0) > 0) return "range";
   if (vehicle.risk_score >= HIGH_RISK_SCORE || vehicle.pack_temp_c >= HIGH_PACK_TEMP_C) return "high";
   return "normal";
 }
 
 export function riskLevelLabel(level: RiskLevel): string {
   if (level === "critical") return "Critical risk";
+  if (level === "thermal") return "Thermal Alert";
+  if (level === "range") return "Range Alert";
   if (level === "high") return "High risk";
   return "Normal";
-=======
-export function isAtRisk(vehicle: { risk_score: number; pack_temp_c: number; range_deficit_km?: number }): boolean {
-  return vehicle.risk_score >= 60 || vehicle.pack_temp_c >= 48 || (vehicle.range_deficit_km ?? 0) > 0;
 }
 
 export type VehicleVisualState = "charging" | "stopped" | "moving";
+export type VehicleOperationalState = VehicleVisualState | "resting";
+
+export function getVehicleOperationalState(vehicle: Pick<
+  Vehicle,
+  "charging_state" | "speed_kmph" | "remaining_route_km" | "trip_status"
+>): VehicleOperationalState {
+  const chargingState = vehicle.charging_state.trim().toUpperCase();
+  if (chargingState === "CHARGING" || chargingState === "FAST_CHARGING") return "charging";
+  if (
+    vehicle.speed_kmph <= 1
+    && (vehicle.remaining_route_km <= 0.2 || vehicle.trip_status === "ARRIVED")
+  ) {
+    return "resting";
+  }
+  return vehicle.speed_kmph <= 1 ? "stopped" : "moving";
+}
 
 export function getVehicleVisualState(vehicle: Pick<Vehicle, "charging_state" | "speed_kmph">): VehicleVisualState {
   const chargingState = vehicle.charging_state.trim().toUpperCase();
   if (chargingState === "CHARGING" || chargingState === "FAST_CHARGING") return "charging";
-  if (chargingState === "IDLE" || vehicle.speed_kmph <= 1) return "stopped";
+  if (vehicle.speed_kmph <= 1) return "stopped";
   return "moving";
 }
 
 export function VehicleStatusBadge({ vehicle }: { vehicle: Vehicle }) {
-  const state = getVehicleVisualState(vehicle);
+  const state = getVehicleOperationalState(vehicle);
   const criticalMoving = state === "moving" && isAtRisk(vehicle);
   const className = `vehicle-state-badge ${state}${criticalMoving ? " critical" : ""}`;
 
@@ -78,6 +101,14 @@ export function VehicleStatusBadge({ vehicle }: { vehicle: Vehicle }) {
       <span className={className} aria-label="STOPPED">
         <Pause size={11} />
         <span>STOPPED</span>
+      </span>
+    );
+  }
+  if (state === "resting") {
+    return (
+      <span className={className} aria-label="Trip completed, taking rest">
+        <Pause size={11} />
+        <span>Trip Completed · Taking Rest</span>
       </span>
     );
   }
@@ -131,8 +162,8 @@ export function CustomVehicleControls({
       </button>
     </div>
   );
->>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
 }
+
 
 export function EmptyState({ title, detail }: { title: string; detail: string }) {
   return (

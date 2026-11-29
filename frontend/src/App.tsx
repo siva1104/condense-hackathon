@@ -12,6 +12,7 @@ import { formatIstTime } from "./components/ui";
 import { useCustomVehicles } from "./hooks/useCustomVehicles";
 import { useLiveSnapshot } from "./hooks/useLiveSnapshot";
 import { CHARGING_HUBS } from "./lib/evPhysics";
+import { curateFleetVehicles } from "./lib/fleetCurator";
 import type { DashboardSnapshot, DispatchPoint, Theme, Vehicle, ViewName } from "./types";
 
 const EMPTY_VEHICLES: Vehicle[] = [];
@@ -57,11 +58,20 @@ function mergeCustomVehicles(
     vehicles_inside: [] as string[],
     recommended_for: 0,
   }));
-  const vehicles: Vehicle[] = [...(snapshot?.vehicles ?? []), ...customVehicles];
+  const curatedVehicles = curateFleetVehicles(snapshot?.vehicles ?? []);
+  const vehicles: Vehicle[] = [...curatedVehicles, ...customVehicles];
+  const curatedVehicleIds = new Set(curatedVehicles.map((vehicle) => vehicle.vehicle_id));
   const customAlerts = customVehicles.flatMap((vehicle) => vehicle.custom_alerts);
   const customGeofenceEvents = customVehicles.flatMap((vehicle) => vehicle.custom_geofence_events ?? []);
-  const alerts = [...(snapshot?.alerts ?? []), ...customAlerts]
+  const alerts = [
+    ...(snapshot?.alerts ?? []).filter((alert) => curatedVehicleIds.has(alert.vehicle_id)),
+    ...customAlerts,
+  ]
     .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
+  const geofenceEvents = [
+    ...customGeofenceEvents,
+    ...(snapshot?.geofence_events ?? []).filter((event) => curatedVehicleIds.has(event.vehicle_id)),
+  ].sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
   const lossBreakdown = vehicles.reduce((totals, vehicle) => ({
     load: totals.load + vehicle.range_loss_load_km,
     weather: totals.weather + vehicle.range_loss_weather_km,
@@ -75,16 +85,15 @@ function mergeCustomVehicles(
     ? vehicles.reduce((sum, vehicle) => sum + vehicle[field], 0) / vehicles.length
     : 0;
   const hubs = baseHubs.map((hub) => {
-    const customInside = customVehicles.filter((vehicle) => (
+    const vehiclesInside = vehicles.filter((vehicle) => (
       vehicle.current_hub_id === hub.id
       || distanceMeters(vehicle.lat, vehicle.lng, hub.lat, hub.lng) <= 500
-    ));
-    const insideIds = new Set([...hub.vehicles_inside, ...customInside.map((vehicle) => vehicle.vehicle_id)]);
-    const customRecommendations = customVehicles.filter((vehicle) => vehicle.recommended_hub?.hub_id === hub.id).length;
+    )).map((vehicle) => vehicle.vehicle_id);
+    const recommendedFor = vehicles.filter((vehicle) => vehicle.recommended_hub?.hub_id === hub.id).length;
     return {
       ...hub,
-      vehicles_inside: [...insideIds],
-      recommended_for: hub.recommended_for + customRecommendations,
+      vehicles_inside: vehiclesInside,
+      recommended_for: recommendedFor,
     };
   });
   const now = new Date().toISOString();
@@ -93,11 +102,11 @@ function mergeCustomVehicles(
     stats: {
       kafkaConnected: snapshot?.stats.kafkaConnected ?? false,
       telemetryCount: snapshot?.stats.telemetryCount ?? 0,
-      alertCount: (snapshot?.stats.alertCount ?? 0) + customAlerts.length,
-      geofenceCount: (snapshot?.stats.geofenceCount ?? 0) + customGeofenceEvents.length,
+      alertCount: alerts.length,
+      geofenceCount: geofenceEvents.length,
     },
     kpis: {
-      active_vehicles: (snapshot?.kpis.active_vehicles ?? 0) + activeCustomVehicles,
+      active_vehicles: curatedVehicles.length + activeCustomVehicles,
       critical_vehicles: vehicles.filter((vehicle) => (
         vehicle.risk_score >= 60 || vehicle.pack_temp_c >= 48 || vehicle.range_deficit_km > 0
       )).length,
@@ -110,8 +119,7 @@ function mergeCustomVehicles(
     hubs,
     vehicles,
     alerts,
-    geofence_events: [...customGeofenceEvents, ...(snapshot?.geofence_events ?? [])]
-      .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp)),
+    geofence_events: geofenceEvents,
   };
 }
 
@@ -120,6 +128,7 @@ export default function App() {
   const custom = useCustomVehicles();
   const [activeView, setActiveView] = useState<ViewName>("overview");
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [pickMode, setPickMode] = useState<PickMode | null>(null);
   const [pickedLocation, setPickedLocation] = useState<MapPick | null>(null);
@@ -227,7 +236,9 @@ export default function App() {
               snapshot={dashboardSnapshot}
               selectedVehicle={selectedVehicle}
               selectedVehicleId={selectedVehicleId}
+              selectedHubId={selectedHubId}
               onSelectVehicle={selectVehicle}
+              onSelectHub={setSelectedHubId}
               pickMode={pickMode}
               onMapPick={handleMapPick}
               onTogglePause={(vehicle) => custom.setPaused(vehicle.vehicle_id, !vehicle.paused)}
