@@ -1,5 +1,3 @@
-const { Kafka, Partitioners } = require("kafkajs");
-
 const TICK_MS = Number(process.env.TICK_MS || 1000);
 const NOMINAL_PACK_VOLTAGE_V = 400;
 const CHARGING_EFFICIENCY = 0.95;
@@ -7,11 +5,35 @@ const DISCHARGING_EFFICIENCY = 0.95;
 const KAFKA_TOPIC = process.env.KAFKA_TOPIC || "the-outlier_raw-ev-telemetry";
 
 const CHARGING_HUBS = [
-  { id: "HUB-WFD", name: "Whitefield Fast Hub", lat: 12.9698, lng: 77.7500, covered: true, max_kw: 60 },
-  { id: "HUB-KRM", name: "Koramangala Charge Bay", lat: 12.9352, lng: 77.6245, covered: true, max_kw: 30 },
-  { id: "HUB-ORR", name: "ORR Bellandur Depot", lat: 12.9279, lng: 77.6762, covered: false, max_kw: 60 },
-  { id: "HUB-ECY", name: "Electronic City Slow Hub", lat: 12.8456, lng: 77.6603, covered: true, max_kw: 15 },
+  { id: "HUB-WFD", name: "Whitefield Fast Hub", lat: 12.9698913, lng: 77.7495283, covered: true, max_kw: 60 },
+  { id: "HUB-KRM", name: "Koramangala Charge Bay", lat: 12.9354854, lng: 77.6243304, covered: true, max_kw: 30 },
+  { id: "HUB-ORR", name: "ORR Bellandur Depot", lat: 12.927616, lng: 77.6763605, covered: false, max_kw: 60 },
+  { id: "HUB-ECY", name: "Electronic City Slow Hub", lat: 12.845743, lng: 77.6595703, covered: true, max_kw: 15 },
 ];
+
+function randomBetween(min, max) {
+  return Math.floor(min + Math.random() * (max - min + 1));
+}
+
+function randomDrivingInterval() {
+  return randomBetween(20_000, 45_000);
+}
+
+function randomDeliveryStopDuration() {
+  return randomBetween(8_000, 15_000);
+}
+
+function isAtHub(ev) {
+  const radians = Math.PI / 180;
+  return CHARGING_HUBS.some((hub) => {
+    const latitudeDelta = (hub.lat - ev.lat) * radians;
+    const longitudeDelta = (hub.lng - ev.lng) * radians;
+    const haversine = Math.sin(latitudeDelta / 2) ** 2
+      + Math.cos(ev.lat * radians) * Math.cos(hub.lat * radians) * Math.sin(longitudeDelta / 2) ** 2;
+    const distanceMeters = 6_371_000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+    return distanceMeters <= 500;
+  });
+}
 
 const VEHICLE_SPECS = [
   { type: "4W_DELIVERY_VAN", battery_kwh: 38.0, base_wh_per_km: 195, max_payload_kg: 500 },
@@ -22,13 +44,22 @@ const VEHICLE_SPECS = [
 const fleet = Array.from({ length: 20 }, (_, i) => {
   const hub = CHARGING_HUBS[i % CHARGING_HUBS.length];
   const spec = VEHICLE_SPECS[i % VEHICLE_SPECS.length];
+  const vehicleId = `BLR-EV-${String(i + 1).padStart(3, "0")}`;
+  const initialPayloadRatio = vehicleId === "BLR-EV-007"
+    ? 0.94
+    : vehicleId === "BLR-EV-011"
+      ? 0.96
+      : 0.35 + Math.random() * 0.45;
   return {
-    vehicle_id: `BLR-EV-${String(i + 1).padStart(3, "0")}`,
+    vehicle_id: vehicleId,
     vehicle_type: spec.type,
     battery_capacity_kwh: spec.battery_kwh,
     base_wh_per_km: spec.base_wh_per_km,
     max_payload_kg: spec.max_payload_kg,
-    payload_kg: Math.round(spec.max_payload_kg * (0.35 + Math.random() * 0.45)),
+    payload_kg: Math.round(spec.max_payload_kg * initialPayloadRatio),
+    deliveryDriveRemainingMs: randomDrivingInterval(),
+    deliveryStopRemainingMs: 0,
+    deliveryStopUnloaded: false,
     lat: hub.lat + (Math.random() - 0.5) * 0.03,
     lng: hub.lng + (Math.random() - 0.5) * 0.03,
     heading_rad: Math.random() * Math.PI * 2,
@@ -38,6 +69,44 @@ const fleet = Array.from({ length: 20 }, (_, i) => {
     odometer_km: 12000 + i * 2150,
   };
 });
+
+function finishDeliveryStop(ev) {
+  if (ev.payload_kg === 0 && isAtHub(ev)) {
+    ev.payload_kg = Math.round(ev.max_payload_kg * (0.6 + Math.random() * 0.3));
+  }
+  ev.deliveryDriveRemainingMs = randomDrivingInterval();
+  ev.deliveryStopRemainingMs = 0;
+  ev.deliveryStopUnloaded = false;
+}
+
+function advanceDeliveryState(ev, speed, chargingState) {
+  if (chargingState !== "DISCHARGING") return speed;
+
+  const completeStopTick = () => {
+    speed = 0;
+    if (!ev.deliveryStopUnloaded) {
+      const packageWeightKg = randomBetween(15, 45);
+      ev.payload_kg = Math.max(0, ev.payload_kg - packageWeightKg);
+      ev.deliveryStopUnloaded = true;
+    }
+    ev.deliveryStopRemainingMs = Math.max(0, ev.deliveryStopRemainingMs - TICK_MS);
+    if (ev.deliveryStopRemainingMs === 0) finishDeliveryStop(ev);
+  };
+
+  if (ev.deliveryStopRemainingMs > 0) {
+    completeStopTick();
+    return speed;
+  }
+  if (speed <= 0) return speed;
+
+  ev.deliveryDriveRemainingMs = Math.max(0, ev.deliveryDriveRemainingMs - TICK_MS);
+  if (ev.deliveryDriveRemainingMs === 0) {
+    ev.deliveryStopRemainingMs = randomDeliveryStopDuration();
+    ev.deliveryStopUnloaded = false;
+    completeStopTick();
+  }
+  return speed;
+}
 
 let tick = 0;
 let isSending = false;
@@ -54,10 +123,6 @@ function buildEvent(ev, nowIso) {
   let minCellV = 3.83;
   let currentA = -(28 + (ev.payload_kg / ev.max_payload_kg) * 20);
 
-  ev.lat += Math.cos(ev.heading_rad) * 0.00025;
-  ev.lng += Math.sin(ev.heading_rad) * 0.00025;
-  ev.remaining_route_km = Math.max(2, ev.remaining_route_km - speed / 3600);
-  ev.odometer_km += speed / 3600;
   ev.pack_temp_c = 34 + Math.random() * 3;
 
   const cycle = tick % 90;
@@ -69,9 +134,6 @@ function buildEvent(ev, nowIso) {
 
   // 2) Heavy rain + near-full cargo on ORR -> range deficit
   if (ev.vehicle_id === "BLR-EV-007" && cycle >= 10 && cycle <= 55) {
-    ev.lat = 12.9279 + (Math.random() - 0.5) * 0.004;
-    ev.lng = 77.6762 + (Math.random() - 0.5) * 0.004;
-    ev.payload_kg = Math.round(ev.max_payload_kg * 0.94);
     ev.soc_pct = Math.min(ev.soc_pct, 26.0);
     ev.remaining_route_km = 44.0;
     weather = "HEAVY_RAIN";
@@ -82,8 +144,8 @@ function buildEvent(ev, nowIso) {
 
   // 3) Extreme sun + sustained overheat inside Whitefield Fast Hub
   if (ev.vehicle_id === "BLR-EV-014" && cycle >= 15 && cycle <= 75) {
-    ev.lat = 12.9698;
-    ev.lng = 77.7500;
+    ev.lat = 12.9698913;
+    ev.lng = 77.7495283;
     speed = 0;
     chargingState = "FAST_CHARGING";
     weather = "EXTREME_SUN";
@@ -94,7 +156,6 @@ function buildEvent(ev, nowIso) {
 
   // 4) Steep uphill (+6.5%) + heavy cargo + rough road + sun exposure
   if (ev.vehicle_id === "BLR-EV-011" && cycle >= 20 && cycle <= 80) {
-    ev.payload_kg = Math.round(ev.max_payload_kg * 0.96);
     ev.soc_pct = Math.min(ev.soc_pct, 29.0);
     ev.remaining_route_km = 48.0;
     gradePct = 6.5;
@@ -116,6 +177,18 @@ function buildEvent(ev, nowIso) {
     ev.soc_pct = 55 + Math.random() * 35;
     ev.remaining_route_km = 30 + Math.random() * 35;
   }
+
+  speed = advanceDeliveryState(ev, speed, chargingState);
+  if (speed > 0) {
+    if (ev.vehicle_id === "BLR-EV-007" && cycle >= 10 && cycle <= 55) {
+      ev.lat = 12.927616 + (Math.random() - 0.5) * 0.004;
+      ev.lng = 77.6763605 + (Math.random() - 0.5) * 0.004;
+    }
+    ev.lat += Math.cos(ev.heading_rad) * 0.00025;
+    ev.lng += Math.sin(ev.heading_rad) * 0.00025;
+  }
+  ev.remaining_route_km = Math.max(2, ev.remaining_route_km - speed / 3600);
+  ev.odometer_km += speed / 3600;
 
   // ---------------------------------------------------------------------------
   // SOC update — runs AFTER all five test scenarios have set currentA and
@@ -181,6 +254,7 @@ function buildEvent(ev, nowIso) {
 }
 
 async function start() {
+  const { Kafka, Partitioners } = require("kafkajs");
   const brokers = (process.env.KAFKA_BROKERS || "")
     .split(",")
     .map((b) => b.trim())
@@ -234,7 +308,18 @@ async function start() {
   process.on("SIGTERM", shutdown);
 }
 
-start().catch((err) => {
-  console.error("[STARTUP FAILED]", err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  start().catch((err) => {
+    console.error("[STARTUP FAILED]", err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  buildEvent,
+  fleet,
+  CHARGING_HUBS,
+  setTickForTests(value) {
+    tick = value;
+  },
+};

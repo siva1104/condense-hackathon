@@ -7,10 +7,10 @@ const OUTPUT_ALERTS_TOPIC = process.env.OUTPUT_ALERTS_TOPIC || "the-outlier_disp
 const EMIT_ALERTS = (process.env.EMIT_ALERTS || "true").toLowerCase() === "true";
 
 const CHARGING_HUBS = [
-    { id: "HUB-WFD", name: "Whitefield Fast Hub", lat: 12.9698, lng: 77.7500, covered: true, max_kw: 60 },
-    { id: "HUB-KRM", name: "Koramangala Charge Bay", lat: 12.9352, lng: 77.6245, covered: true, max_kw: 30 },
-    { id: "HUB-ORR", name: "ORR Bellandur Depot", lat: 12.9279, lng: 77.6762, covered: false, max_kw: 60 },
-    { id: "HUB-ECY", name: "Electronic City Slow Hub", lat: 12.8456, lng: 77.6603, covered: true, max_kw: 15 },
+    { id: "HUB-WFD", name: "Whitefield Fast Hub", lat: 12.9698913, lng: 77.7495283, covered: true, max_kw: 60 },
+    { id: "HUB-KRM", name: "Koramangala Charge Bay", lat: 12.9354854, lng: 77.6243304, covered: true, max_kw: 30 },
+    { id: "HUB-ORR", name: "ORR Bellandur Depot", lat: 12.927616, lng: 77.6763605, covered: false, max_kw: 60 },
+    { id: "HUB-ECY", name: "Electronic City Slow Hub", lat: 12.845743, lng: 77.6595703, covered: true, max_kw: 15 },
 ];
 
 const HUB_RADIUS_KM = 0.5;
