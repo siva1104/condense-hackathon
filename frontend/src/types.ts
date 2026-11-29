@@ -24,6 +24,58 @@ export type Vehicle = {
   weather_condition: string;
   current_hub_id: string | null;
   recommended_hub: RecommendedHub | null;
+  is_custom?: true;
+  payload_kg?: number;
+  max_payload_kg?: number;
+  trip_status?: TripStatus;
+  route_coordinates?: [number, number][];
+  route_distance_km?: number;
+  route_duration_sec?: number;
+  route_progress_km?: number;
+  start_point?: DispatchPoint;
+  stop_point?: DispatchPoint;
+  custom_alerts?: FleetAlert[];
+  custom_geofence_events?: GeofenceEvent[];
+  paused?: boolean;
+  demo_speed?: DemoSpeed;
+};
+
+export type CustomVehicleType = "e_cargo_van" | "e_3w_loader" | "e_light_truck";
+export type DispatchWeather = "CLEAR" | "RAIN" | "HEAVY_RAIN" | "HOT";
+export type DemoSpeed = 1 | 3 | 5;
+export type TripStatus = "EN_ROUTE" | "ARRIVED" | "CHARGING" | "STRANDED";
+
+export type DispatchPoint = {
+  label: string;
+  lat: number;
+  lng: number;
+  hub_id?: string;
+};
+
+export type CustomVehicle = Omit<Vehicle, "vehicle_type"> & {
+  is_custom: true;
+  vehicle_type: CustomVehicleType;
+  payload_kg: number;
+  max_payload_kg: number;
+  battery_capacity_kwh: number;
+  curb_weight_kg: number;
+  base_wh_per_km: number;
+  weather_input: DispatchWeather;
+  start_point: DispatchPoint;
+  stop_point: DispatchPoint;
+  route_coordinates: [number, number][];
+  route_distance_km: number;
+  route_duration_sec: number;
+  route_progress_km: number;
+  trip_status: TripStatus;
+  paused: boolean;
+  demo_speed: DemoSpeed;
+  custom_alerts: FleetAlert[];
+  alert_flags: {
+    range_margin: boolean;
+    thermal: boolean;
+    soc_critical: boolean;
+  };
 };
 
 export type RecommendedHub = {

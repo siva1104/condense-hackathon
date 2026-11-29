@@ -1,0 +1,43 @@
+{
+  "source": "OpenStreetMap Overpass API (building way centers)",
+  "generated_at": "2026-11-29T06:52:23.758Z",
+  "minimum_road_clearance_m": 35,
+  "hubs": {
+    "HUB-WFD": {
+      "osm_way_id": 1497053102,
+      "lat": 12.9698913,
+      "lng": 77.7495283,
+      "building": "yes",
+      "name": null,
+      "distance_from_original_m": 52.1,
+      "road_clearance_m": 42.8
+    },
+    "HUB-KRM": {
+      "osm_way_id": 345860746,
+      "lat": 12.9354854,
+      "lng": 77.6243304,
+      "building": "yes",
+      "name": null,
+      "distance_from_original_m": 36.7,
+      "road_clearance_m": 36.6
+    },
+    "HUB-ORR": {
+      "osm_way_id": 1499794333,
+      "lat": 12.927616,
+      "lng": 77.6763605,
+      "building": "yes",
+      "name": null,
+      "distance_from_original_m": 36.1,
+      "road_clearance_m": 35.6
+    },
+    "HUB-ECY": {
+      "osm_way_id": 264102769,
+      "lat": 12.845743,
+      "lng": 77.6595703,
+      "building": "yes",
+      "name": null,
+      "distance_from_original_m": 80.7,
+      "road_clearance_m": 50.3
+    }
+  }
+}

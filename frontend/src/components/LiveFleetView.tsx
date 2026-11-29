@@ -1,18 +1,26 @@
 import { useMemo, useState } from "react";
 import { ArrowDownWideNarrow, Search, SlidersHorizontal } from "lucide-react";
-import type { Vehicle } from "../types";
-import { EmptyState, formatIstTime, formatNumber, isAtRisk, Panel } from "./ui";
+import type { DemoSpeed, Vehicle } from "../types";
+import { CustomVehicleControls, EmptyState, formatIstTime, formatNumber, isAtRisk, Panel, VehicleStatusBadge } from "./ui";
 
 export function LiveFleetView({
   vehicles,
   selectedVehicleId,
   onSelectVehicle,
   snapshotTime,
+  onTogglePause,
+  onSetDemoSpeed,
+  onDivert,
+  onRemoveVehicle,
 }: {
   vehicles: Vehicle[];
   selectedVehicleId: string | null;
   onSelectVehicle: (vehicleId: string) => void;
   snapshotTime: string | null;
+  onTogglePause: (vehicle: Vehicle) => void;
+  onSetDemoSpeed: (vehicleId: string, speed: DemoSpeed) => void;
+  onDivert: (vehicleId: string) => void;
+  onRemoveVehicle: (vehicleId: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [atRiskOnly, setAtRiskOnly] = useState(false);
@@ -63,6 +71,7 @@ export function LiveFleetView({
                   <th>Pack temp</th>
                   <th>Status</th>
                   <th>Updated (IST)</th>
+                  <th>Dispatch controls</th>
                 </tr>
               </thead>
               <tbody>
@@ -82,14 +91,26 @@ export function LiveFleetView({
                       tabIndex={0}
                       aria-selected={selectedVehicleId === vehicle.vehicle_id}
                     >
-                      <td><span className="vehicle-id">{vehicle.vehicle_id}</span><small className="vehicle-type">{vehicle.vehicle_type}</small></td>
+                      <td>
+                        <span className="vehicle-id">{vehicle.vehicle_id} {vehicle.is_custom && <i className="custom-tag">CUSTOM</i>}</span>
+                        <small className="vehicle-type">{vehicle.vehicle_type}</small>
+                      </td>
                       <td className={`tabular ${atRisk ? "critical-text" : ""}`}>{formatNumber(vehicle.risk_score)}</td>
                       <td className="tabular">{formatNumber(vehicle.soc_pct, 1)}%</td>
                       <td className="tabular">{formatNumber(vehicle.true_range_km, 1)} km</td>
                       <td className="tabular">{formatNumber(vehicle.remaining_route_km, 1)} km</td>
                       <td className={`tabular ${vehicle.pack_temp_c >= 48 ? "critical-text" : ""}`}>{formatNumber(vehicle.pack_temp_c, 1)} °C</td>
-                      <td><span className={`table-status ${atRisk ? "critical" : ""}`}><i />{atRisk ? "At risk" : vehicle.charging_state || "Healthy"}</span></td>
+                      <td><VehicleStatusBadge vehicle={vehicle} /></td>
                       <td className="tabular">{formatIstTime(snapshotTime)}</td>
+                      <td>
+                        <CustomVehicleControls
+                          vehicle={vehicle}
+                          onTogglePause={onTogglePause}
+                          onSetDemoSpeed={onSetDemoSpeed}
+                          onDivert={onDivert}
+                          onRemove={onRemoveVehicle}
+                        />
+                      </td>
                     </tr>
                   );
                 })}

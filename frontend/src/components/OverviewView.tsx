@@ -1,6 +1,6 @@
-import { AlertTriangle, ArrowUpRight, BatteryCharging, Gauge, Route, Thermometer, Zap } from "lucide-react";
-import type { DashboardSnapshot, Theme, Vehicle } from "../types";
-import { EmptyState, formatIstTime, formatNumber, isAtRisk, Panel } from "./ui";
+import { AlertTriangle, ArrowUpRight, BatteryCharging, Gauge, Pause, Route, Thermometer, Zap } from "lucide-react";
+import type { DashboardSnapshot, DemoSpeed, Vehicle } from "../types";
+import { CustomVehicleControls, EmptyState, formatIstTime, formatNumber, isAtRisk, Panel, VehicleStatusBadge } from "./ui";
 import { LeafletMap } from "./LeafletMap";
 
 function MetricCard({
@@ -78,7 +78,19 @@ function LossRow({ label, value, total }: { label: string; value: number; total:
   );
 }
 
-function SelectedVehicleInspector({ vehicle }: { vehicle: Vehicle | null }) {
+function SelectedVehicleInspector({
+  vehicle,
+  onTogglePause,
+  onSetDemoSpeed,
+  onDivert,
+  onRemoveVehicle,
+}: {
+  vehicle: Vehicle | null;
+  onTogglePause: (vehicle: Vehicle) => void;
+  onSetDemoSpeed: (vehicleId: string, speed: DemoSpeed) => void;
+  onDivert: (vehicleId: string) => void;
+  onRemoveVehicle: (vehicleId: string) => void;
+}) {
   if (!vehicle) {
     return (
       <Panel title="Selected Vehicle Inspector" eyebrow="VEHICLE DETAIL" className="inspector-panel">
@@ -98,13 +110,18 @@ function SelectedVehicleInspector({ vehicle }: { vehicle: Vehicle | null }) {
     <Panel
       title="Selected Vehicle Inspector"
       eyebrow="VEHICLE DETAIL"
-      action={<span className={`risk-badge ${isAtRisk(vehicle) ? "critical" : "healthy"}`}>{isAtRisk(vehicle) ? "At risk" : "Within range"}</span>}
+      action={
+        <div className="inspector-status">
+          <VehicleStatusBadge vehicle={vehicle} />
+          <span className={`risk-badge ${isAtRisk(vehicle) ? "critical" : "healthy"}`}>{isAtRisk(vehicle) ? "At risk" : "Within range"}</span>
+        </div>
+      }
       className="inspector-panel"
     >
       <div className="inspector-content">
         <div className="inspector-identity">
           <span className="inspector-vehicle-icon"><Zap size={19} /></span>
-          <span><strong>{vehicle.vehicle_id}</strong><small>{vehicle.vehicle_type}</small></span>
+          <span><strong>{vehicle.vehicle_id} {vehicle.is_custom && <i className="custom-tag">CUSTOM</i>}</strong><small>{vehicle.vehicle_type}</small></span>
           <span className="risk-score tabular">Risk {formatNumber(vehicle.risk_score)}</span>
         </div>
         <div className="range-comparison">
@@ -130,6 +147,13 @@ function SelectedVehicleInspector({ vehicle }: { vehicle: Vehicle | null }) {
             <p>{vehicle.recommended_hub?.reason ?? "No live recommendation is available for this vehicle."}</p>
           </div>
         </div>
+        <CustomVehicleControls
+          vehicle={vehicle}
+          onTogglePause={onTogglePause}
+          onSetDemoSpeed={onSetDemoSpeed}
+          onDivert={onDivert}
+          onRemove={onRemoveVehicle}
+        />
       </div>
     </Panel>
   );
@@ -139,18 +163,38 @@ export function OverviewView({
   snapshot,
   selectedVehicle,
   selectedVehicleId,
+<<<<<<< HEAD
   selectedHubId = null,
   theme,
   onSelectVehicle,
   onSelectHub,
+=======
+  onSelectVehicle,
+  pickMode,
+  onMapPick,
+  onTogglePause,
+  onSetDemoSpeed,
+  onDivert,
+  onRemoveVehicle,
+>>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
 }: {
   snapshot: DashboardSnapshot | null;
   selectedVehicle: Vehicle | null;
   selectedVehicleId: string | null;
+<<<<<<< HEAD
   selectedHubId?: string | null;
   theme: Theme;
   onSelectVehicle: (vehicleId: string) => void;
   onSelectHub?: (hubId: string) => void;
+=======
+  onSelectVehicle: (vehicleId: string) => void;
+  pickMode: "start" | "stop" | null;
+  onMapPick: (lat: number, lng: number) => void;
+  onTogglePause: (vehicle: Vehicle) => void;
+  onSetDemoSpeed: (vehicleId: string, speed: DemoSpeed) => void;
+  onDivert: (vehicleId: string) => void;
+  onRemoveVehicle: (vehicleId: string) => void;
+>>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
 }) {
   const kpis = snapshot?.kpis;
   return (
@@ -185,20 +229,57 @@ export function OverviewView({
 
       <section className="overview-grid">
         <Panel title="Bengaluru fleet map" eyebrow="LIVE VEHICLE MONITORING" className="map-panel">
+<<<<<<< HEAD
+=======
+          <div className="map-legend">
+            <span>
+              <i className="legend-marker vehicle normal">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.5 13.2 6 8.7a2 2 0 0 1 1.9-1.4h8.2A2 2 0 0 1 18 8.7l1.5 4.5v3.7a1 1 0 0 1-1 1h-1v-1.3h-10v1.3h-1a1 1 0 0 1-1-1z"/><path fill="#3b82f6" d="m7.1 8.6-.9 2.8h11.6l-.9-2.8a.7.7 0 0 0-.7-.5H7.8a.7.7 0 0 0-.7.5Z"/><circle cx="7.5" cy="14.6" r="1" fill="#3b82f6"/><circle cx="16.5" cy="14.6" r="1" fill="#3b82f6"/></svg>
+              </i>
+              Normal EV
+            </span>
+            <span>
+              <i className="legend-marker vehicle critical">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M4.5 13.2 6 8.7a2 2 0 0 1 1.9-1.4h8.2A2 2 0 0 1 18 8.7l1.5 4.5v3.7a1 1 0 0 1-1 1h-1v-1.3h-10v1.3h-1a1 1 0 0 1-1-1z"/><path fill="#ef4444" d="m7.1 8.6-.9 2.8h11.6l-.9-2.8a.7.7 0 0 0-.7-.5H7.8a.7.7 0 0 0-.7.5Z"/><circle cx="7.5" cy="14.6" r="1" fill="#ef4444"/><circle cx="16.5" cy="14.6" r="1" fill="#ef4444"/></svg>
+              </i>
+              Critical / High-Risk EV
+            </span>
+            <span><i className="legend-state charging"><Zap size={12} fill="currentColor" /></i>Charging</span>
+            <span><i className="legend-state stopped"><Pause size={11} /></i>Stopped</span>
+            <span>
+              <i className="legend-marker hub">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v14H5.5V5A1.5 1.5 0 0 1 7 3.5Z"/><path fill="#10b981" d="m13.1 6.5-4 6h2.8l-.6 5 4.1-6h-2.8z"/><path d="M9 19v2m6-2v2" fill="none" stroke="#fff" strokeLinecap="round" strokeWidth={1.5} /></svg>
+              </i>
+              Charging Hub (500 m)
+            </span>
+          </div>
+>>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
           <LeafletMap
             vehicles={snapshot?.vehicles ?? []}
             hubs={snapshot?.hubs ?? []}
             selectedVehicleId={selectedVehicleId}
+<<<<<<< HEAD
             selectedHubId={selectedHubId}
             theme={theme}
             onSelectVehicle={onSelectVehicle}
             onSelectHub={onSelectHub}
+=======
+            onSelectVehicle={onSelectVehicle}
+            pickMode={pickMode}
+            onMapPick={onMapPick}
+>>>>>>> 994d6c9 (updated map, hub locations, and custom ev dispatch)
           />
         </Panel>
         <LiveAlerts snapshot={snapshot} />
       </section>
 
-      <SelectedVehicleInspector vehicle={selectedVehicle} />
+      <SelectedVehicleInspector
+        vehicle={selectedVehicle}
+        onTogglePause={onTogglePause}
+        onSetDemoSpeed={onSetDemoSpeed}
+        onDivert={onDivert}
+        onRemoveVehicle={onRemoveVehicle}
+      />
     </div>
   );
 }
