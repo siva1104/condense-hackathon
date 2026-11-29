@@ -1,6 +1,5 @@
-from pathlib import Path
 
-readme = r'''# VoltIQ — Real-Time EV Range & Fleet Intelligence
+# VoltIQ — Real-Time EV Range & Fleet Intelligence
 
 **Know Your Range. Command Your Fleet.**
 
