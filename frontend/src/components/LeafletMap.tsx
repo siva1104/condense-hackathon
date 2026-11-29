@@ -495,7 +495,7 @@ export function LeafletMap({
   }, [hubs, selectedVehicleId, vehicles]);
 
   return (
-    <div className="map-frame">
+    <div className="map-frame leaflet-map-wrapper">
       <div className="leaflet-map" ref={mapElement} aria-label="Interactive Bengaluru EV fleet map" />
       {vehicles.length === 0 && hubs.length === 0 && (
         <div className="map-empty">

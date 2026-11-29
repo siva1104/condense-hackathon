@@ -24,7 +24,7 @@
   --map-coordinate-border: #232329d9;
   --map-empty-surface: rgb(17 17 20 / 95%);
   --map-wash: rgb(9 9 11 / 48%);
-  --topbar-background: rgb(9 9 11 / 93%);
+  --topbar-background: #09090b;
   --map-contrast: #fafafa;
   --map-ring-outer: #ffffff20;
   --emerald: #10b981;
@@ -64,7 +64,7 @@
   --map-coordinate-border: #e4e4e7;
   --map-empty-surface: rgb(255 255 255 / 95%);
   --map-wash: rgb(244 244 245 / 58%);
-  --topbar-background: rgb(244 244 245 / 93%);
+  --topbar-background: #ffffff;
   --map-contrast: #09090b;
   --map-ring-outer: #09090b20;
   --ev-car-normal: #2563eb;
@@ -87,6 +87,7 @@ html {
 body {
   min-width: 320px;
   min-height: 100vh;
+  overflow: hidden;
   margin: 0;
   background: var(--background);
   color: var(--text);
@@ -124,7 +125,12 @@ tr:focus-visible {
 }
 
 .app-shell {
-  min-height: 100vh;
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .sidebar {
@@ -333,22 +339,29 @@ tr:focus-visible {
 }
 
 .main-area {
-  min-height: 100vh;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
   margin-left: 252px;
 }
 
 .topbar {
   position: sticky;
-  z-index: 10;
+  z-index: 50;
   top: 0;
   display: flex;
+  flex: 0 0 auto;
   min-height: 72px;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
   background: var(--topbar-background);
   padding: 0 33px;
-  backdrop-filter: blur(14px);
 }
 .topbar-title {
   display: flex;
@@ -382,7 +395,7 @@ tr:focus-visible {
 .theme-toggle svg { color: var(--emerald); }
 .dispatch-open-button { display: inline-flex; height: 31px; align-items: center; gap: 6px; border: 1px solid #10b98170; border-radius: 5px; background: #10b98112; color: var(--emerald); padding: 0 10px; font-size: 9px; font-weight: 620; white-space: nowrap; }
 .dispatch-open-button:hover { border-color: var(--emerald); background: #10b9811f; }
-.page-content { max-width: 1660px; margin: 0 auto; padding: 27px 33px 16px; }
+.page-content { position: relative; z-index: 0; width: 100%; max-width: 1660px; min-height: 0; flex: 1 1 auto; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; margin: 0 auto; padding: 27px 33px 16px; }
 .view-content { display: flex; flex-direction: column; gap: 15px; }
 .panel { min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); padding: 17px; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -424,8 +437,8 @@ tr:focus-visible {
 .vehicle-state-badge > svg { display: inline-block; width: 12px; height: 12px; flex: 0 0 12px; }
 .vehicle-state-badge > i { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 50%; background: #fff; }
 .inspector-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
-.map-frame { position: relative; display: flex; min-height: 520px; flex: 1 1 auto; overflow: hidden; width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 5px; background: var(--map-surface); }
-.leaflet-map { position: absolute; inset: 0; flex: 1 1 auto; min-height: 520px; height: 100%; width: 100%; background: var(--map-surface); }
+.map-frame { position: relative; z-index: 0; isolation: isolate; display: flex; min-height: 520px; flex: 1 1 auto; overflow: hidden; width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--map-surface); }
+.leaflet-map { position: absolute; z-index: 0; inset: 0; flex: 1 1 auto; min-height: 520px; height: 100%; width: 100%; background: var(--map-surface); }
 .dark-map-tiles { filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%) grayscale(35%); }
 .map-coordinate { position: absolute; z-index: 500; bottom: 10px; left: 10px; border: 1px solid var(--map-coordinate-border); border-radius: 4px; background: var(--map-overlay); padding: 6px 8px; color: var(--muted); font-size: 9px; pointer-events: none; }
 .map-empty { position: absolute; z-index: 450; inset: 0; display: grid; place-items: center; background: var(--map-wash); pointer-events: none; }
@@ -756,6 +769,14 @@ tr:focus-visible {
 }
 
 .page-content {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   max-width: 1660px;
   margin: 0 auto;
   padding: 27px 33px 16px;
@@ -952,20 +973,27 @@ tr:focus-visible {
 
 .map-frame {
   position: relative;
+  z-index: 0;
+  isolation: isolate;
   overflow: hidden;
   height: 100%;
   min-height: 448px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 12px;
   background: var(--map-surface);
 }
 
 .leaflet-map {
   position: absolute;
+  z-index: 0;
   inset: 0;
   height: 100%;
   width: 100%;
   background: var(--map-surface);
+}
+
+.leaflet-map-wrapper .leaflet-container {
+  z-index: 0;
 }
 
 .dark-map-tiles {
